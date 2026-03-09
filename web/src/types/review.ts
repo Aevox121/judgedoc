@@ -127,6 +127,7 @@ export interface ReviewSession {
   status: ReviewStatus;
   enabledAgents?: string[];
   imageDescriptions?: Record<string, string>;
+  figmaData?: FigmaItem[];
 }
 
 export interface ParsedDocument {
@@ -135,13 +136,37 @@ export interface ParsedDocument {
   paragraphs: Paragraph[];
 }
 
+export interface FigmaMeta {
+  file_key: string;
+  file_name?: string;
+  node_id?: string;
+  url: string;
+}
+
+export interface FigmaItem {
+  paragraph_index: number;
+  url: string;
+  file_key: string;
+  node_id?: string;
+  file_name: string;
+  node_name: string;
+  thumbnail?: string;
+  structure_tree: string;
+  style_summary: string;
+  component_stats: string;
+  text_contents: string[];
+  node_count?: number;
+  truncated?: boolean;
+}
+
 export interface Paragraph {
   index: number;
-  type: 'heading' | 'text' | 'list' | 'table' | 'image';
+  type: 'heading' | 'text' | 'list' | 'table' | 'image' | 'figma';
   heading_level: number;
   content: string;
   sentences: string[];
   sentence_count: number;
+  figma_meta?: FigmaMeta;
 }
 
 export interface RoundData {

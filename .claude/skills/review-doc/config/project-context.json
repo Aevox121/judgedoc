@@ -26,6 +26,16 @@
   },
 
   "project_knowledge_dir": "config/project-knowledge",
+  "figma": {
+    "enabled": true,
+    "token_env": "FIGMA_TOKEN",
+    "default_depth": 3,
+    "max_nodes": 500,
+    "export_scale": 2,
+    "export_format": "png",
+    "timeout_seconds": 30
+  },
+
   "project_knowledge_files": {
     "_all": ["existing-systems.md"],
     "planner":    ["existing-systems.md", "tech-conventions.md"],

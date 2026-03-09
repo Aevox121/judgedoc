@@ -5,6 +5,28 @@ import sys
 import argparse
 from pathlib import Path
 
+# Figma URL 正则：匹配 file/design/proto/board 格式，提取 file_key 和可选 node-id
+FIGMA_URL_RE = re.compile(
+    r'https?://(?:www\.)?figma\.com/'
+    r'(?:file|design|proto|board)/'
+    r'([0-9a-zA-Z]{22,128})'          # group 1: file_key
+    r'(?:/([^?\s)]*?))?'              # group 2: optional file_name
+    r'(?:\?[^)\s]*?node-id=([0-9]+-[0-9]+))?'  # group 3: optional node_id
+)
+
+
+def _extract_figma_links(text: str) -> list[dict]:
+    """从文本中提取所有 Figma 链接及其元信息。"""
+    results = []
+    for m in FIGMA_URL_RE.finditer(text):
+        results.append({
+            "url": m.group(0),
+            "file_key": m.group(1),
+            "file_name": m.group(2) or "",
+            "node_id": m.group(3) or "",
+        })
+    return results
+
 
 def _split_sentences(content: str) -> list[str]:
     """按句号、感叹号、问号分割句子。"""
@@ -47,6 +69,27 @@ def _parse_markdown(doc_path: str) -> list[dict]:
         if stripped.startswith("|"):
             current_para["type"] = "table"
             current_para["lines"].append(stripped)
+            continue
+
+        # Figma 链接检测：包含 Figma URL 的行独立为 figma 段落
+        figma_links = _extract_figma_links(stripped)
+        if figma_links:
+            if current_para["lines"]:
+                paragraphs.append(current_para)
+                current_para = {"type": "text", "lines": [], "heading_level": 0}
+            for link in figma_links:
+                paragraphs.append({
+                    "type": "figma",
+                    "lines": [link["url"]],
+                    "heading_level": 0,
+                    "figma_meta": link,
+                })
+            # 去除 Figma URL 后如有剩余文本，保留为普通段落
+            remaining = stripped
+            for link in figma_links:
+                remaining = remaining.replace(link["url"], "").strip()
+            if remaining:
+                current_para["lines"].append(remaining)
             continue
 
         # 列表项
@@ -142,6 +185,37 @@ def _parse_docx(doc_path: str, images_dir: str | None = None) -> list[dict]:
                     except (KeyError, AttributeError):
                         pass
 
+            # Extract Figma links from paragraph text and hyperlinks
+            figma_links = _extract_figma_links(text)
+            # Also check hyperlink relationships for Figma URLs
+            NS_W = "http://schemas.openxmlformats.org/wordprocessingml/2006/main"
+            for hl_elem in child.findall(f"{{{NS_W}}}hyperlink"):
+                hl_rId = hl_elem.get(f"{{{NS_R}}}id")
+                if hl_rId:
+                    try:
+                        hl_url = doc.part.rels[hl_rId].target_ref
+                        for fl in _extract_figma_links(hl_url):
+                            if not any(f["url"] == fl["url"] for f in figma_links):
+                                figma_links.append(fl)
+                    except (KeyError, AttributeError):
+                        pass
+
+            if figma_links:
+                for link in figma_links:
+                    paragraphs.append({
+                        "type": "figma",
+                        "lines": [link["url"]],
+                        "heading_level": 0,
+                        "figma_meta": link,
+                    })
+                # Remove Figma URLs from text; if nothing remains, skip text paragraph
+                remaining = text
+                for link in figma_links:
+                    remaining = remaining.replace(link["url"], "").strip()
+                if not remaining:
+                    continue
+                text = remaining
+
             if not text:
                 continue
 
@@ -213,23 +287,27 @@ def parse_document(doc_path: str, images_dir: str | None = None) -> dict:
 
     for i, para in enumerate(raw_paragraphs):
         content = "\n".join(para["lines"])
-        # Image paragraphs: keep filename as-is, don't split into sentences
-        # Table paragraphs: keep each row as a separate sentence (don't split on periods in dates etc.)
-        if para["type"] == "image":
+        # Image/Figma paragraphs: keep as-is, don't split into sentences
+        # Table paragraphs: keep each row as a separate sentence
+        if para["type"] in ("image", "figma"):
             sentences = para["lines"]
         elif para["type"] == "table":
             sentences = [line for line in para["lines"] if line.strip()]
         else:
             sentences = _split_sentences(content)
 
-        result["paragraphs"].append({
+        para_data = {
             "index": i,
             "type": para["type"],
             "heading_level": para["heading_level"],
             "content": content,
             "sentences": sentences,
             "sentence_count": len(sentences),
-        })
+        }
+        if para.get("figma_meta"):
+            para_data["figma_meta"] = para["figma_meta"]
+
+        result["paragraphs"].append(para_data)
 
     return result
 
@@ -252,9 +330,12 @@ def main():
     output_path.write_text(json.dumps(result, ensure_ascii=False, indent=2), encoding="utf-8")
 
     image_count = sum(1 for p in result["paragraphs"] if p["type"] == "image")
+    figma_count = sum(1 for p in result["paragraphs"] if p["type"] == "figma")
     msg = f"解析完成：{result['total_paragraphs']} 个段落"
     if image_count:
         msg += f"，{image_count} 张图片"
+    if figma_count:
+        msg += f"，{figma_count} 个Figma链接"
     print(msg)
 
 

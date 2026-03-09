@@ -358,6 +358,8 @@ def _build_review_response(review_dir: Path, review_id: str) -> dict:
     title = archive_meta.get("title", "")
 
     image_descriptions = _read_json(review_dir / "image_descriptions.json") or {}
+    figma_data_raw = _read_json(review_dir / "figma" / "figma_data.json")
+    figma_items = figma_data_raw.get("figma_items", []) if figma_data_raw else []
 
     return {
         "id": review_id,
@@ -373,6 +375,7 @@ def _build_review_response(review_dir: Path, review_id: str) -> dict:
         "status": status,
         "imageDescriptions": image_descriptions,
         "enabledAgents": enabled_agents,
+        "figmaData": figma_items,
     }
 
 
@@ -481,6 +484,16 @@ def get_image(review_id: str, filename: str):
     image_path = review_dir / "images" / safe_name
     if not image_path.exists():
         raise HTTPException(404, f"Image {safe_name} not found")
+    return FileResponse(image_path)
+
+
+@app.get("/api/reviews/{review_id}/figma/{filename}")
+def get_figma_image(review_id: str, filename: str):
+    review_dir = _resolve_review_dir(review_id)
+    safe_name = Path(filename).name
+    image_path = review_dir / "figma" / safe_name
+    if not image_path.exists():
+        raise HTTPException(404, f"Figma image {safe_name} not found")
     return FileResponse(image_path)
 
 

@@ -1,8 +1,9 @@
 import { useMemo, useState } from 'react';
-import type { ParsedDocument, Annotation, RoleName } from '../../types/review';
+import type { ParsedDocument, Annotation, RoleName, FigmaItem } from '../../types/review';
 import { ROLE_COLORS } from '../../types/review';
 import { isExportMode, getExportImageUrl } from '../../exportMode';
 import { ImageLightbox } from './ImageLightbox';
+import { FigmaBlock } from './FigmaBlock';
 
 interface Props {
   doc: ParsedDocument;
@@ -11,6 +12,7 @@ interface Props {
   onSentenceClick?: (annotationIds: string[]) => void;
   reviewId?: string;
   imageDescriptions?: Record<string, string>;
+  figmaData?: FigmaItem[];
 }
 
 type AnnotationMap = Map<string, Annotation[]>;
@@ -26,7 +28,7 @@ function buildAnnotationMap(annotations: Annotation[]): AnnotationMap {
   return map;
 }
 
-export function DocumentRenderer({ doc, annotations, selectedAnnotationId, onSentenceClick, reviewId = 'current', imageDescriptions }: Props) {
+export function DocumentRenderer({ doc, annotations, selectedAnnotationId, onSentenceClick, reviewId = 'current', imageDescriptions, figmaData }: Props) {
   const annotationMap = useMemo(() => buildAnnotationMap(annotations), [annotations]);
   const [lightboxImage, setLightboxImage] = useState<{ src: string; filename: string; description?: string } | null>(null);
 
@@ -79,6 +81,7 @@ export function DocumentRenderer({ doc, annotations, selectedAnnotationId, onSen
               onSentenceClick={onSentenceClick}
               reviewId={reviewId}
               imageDescriptions={imageDescriptions}
+              figmaData={figmaData}
               onImageClick={setLightboxImage}
             />
           </div>
@@ -95,6 +98,7 @@ function ParagraphBlock({
   onSentenceClick,
   reviewId = 'current',
   imageDescriptions,
+  figmaData,
   onImageClick,
 }: {
   paragraph: ParsedDocument['paragraphs'][0];
@@ -103,6 +107,7 @@ function ParagraphBlock({
   onSentenceClick?: (annotationIds: string[]) => void;
   reviewId?: string;
   imageDescriptions?: Record<string, string>;
+  figmaData?: FigmaItem[];
   onImageClick?: (info: { src: string; filename: string; description?: string }) => void;
 }) {
   const { index: pi, type, heading_level, sentences } = paragraph;
@@ -353,6 +358,21 @@ function ParagraphBlock({
             </tbody>
           </table>
         </div>
+      );
+    }
+    case 'figma': {
+      const figmaItem = figmaData?.find((f) => f.paragraph_index === pi);
+      const anns = annotationMap.get(`${pi}:0`) || [];
+      return (
+        <FigmaBlock
+          figmaItem={figmaItem}
+          url={paragraph.content}
+          paragraphIndex={pi}
+          annotations={anns}
+          selectedAnnotationId={selectedAnnotationId}
+          onSentenceClick={onSentenceClick}
+          reviewId={reviewId}
+        />
       );
     }
     case 'image': {

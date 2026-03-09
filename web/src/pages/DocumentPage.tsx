@@ -140,6 +140,7 @@ export function DocumentPage({ review }: Props) {
             onSentenceClick={handleSentenceClick}
             reviewId={review.id}
             imageDescriptions={review.imageDescriptions}
+            figmaData={review.figmaData}
           />
         </div>
       </div>

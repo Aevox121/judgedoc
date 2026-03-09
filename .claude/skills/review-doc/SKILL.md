@@ -35,7 +35,18 @@ description: 多角色AI评审策划文档。对策划文档进行多轮、多�
    python .claude/skills/review-doc/scripts/doc_parser.py "$DOC_PATH" --output .review/parsed_doc.json --images-dir .review/images
    ```
 7. 读取 `.review/parsed_doc.json` 确认解析成功
-8. 记录评审元信息到 `.review/meta.json`：
+8. 检查 `parsed_doc.json` 中是否有 `type: "figma"` 的段落。如有且 `project-context.json` 中 `figma.enabled` 为 `true`：
+   - 读取 Figma Token（从环境变量 `FIGMA_TOKEN` 或 `figma.token_env` 指定的环境变量）
+   - 如果 Token 存在，运行 Figma 数据提取：
+     ```bash
+     python .claude/skills/review-doc/scripts/figma_extractor.py \
+         --parsed-doc .review/parsed_doc.json \
+         --output-dir .review/figma \
+         --depth 3 --export-images
+     ```
+   - 读取 `.review/figma/figma_data.json` 确认提取成功
+   - 如果 Token 不存在，输出提示"未配置 FIGMA_TOKEN，跳过 Figma 数据提取"并继续
+9. 记录评审元信息到 `.review/meta.json`：
    ```json
    {
      "doc_path": "<文档路径>",
@@ -78,11 +89,27 @@ description: 多角色AI评审策划文档。对策划文档进行多轮、多�
 3. 等待所有Agent完成后，如有多个batch文件则合并为 `.review/image_descriptions.json`
 4. 读取确认生成成功
 
-后续在构建 Agent prompt 中的「文档全文」时，将每个图片段落替换为：
+后续在构建 Agent prompt 中的「文档全文」时：
+- 将每个**图片段落**替换为：`[图片 image_XXX.png: {该图片的描述}]`
+- 将每个**Figma段落**替换为（如果有 figma_data.json 中的对应数据）：
+  ```
+  [Figma UI设计: {node_name}]
+  链接: {url}
+  节点结构:
+  {structure_tree}
+  样式: {style_summary}
+  文本内容: {text_contents 前10项，逗号分隔}
+  {component_stats}
+  ```
+  如果 Figma 数据提取失败，则替换为：`[Figma 链接: {url}（数据未提取）]`
+
+使评审Agent能理解图片和UI设计内容而无需直接访问原始文件。
+
+如果文档包含 Figma 链接且数据提取成功，在 Agent prompt 中额外添加以下引导提示（放在文档全文之前）：
 ```
-[图片 image_XXX.png: {该图片的描述}]
+本文档包含 Figma UI 设计，已提取为结构化信息（节点树、样式、文本内容）。
+请特别关注：UI结构是否与文档描述的功能一致，并从你的专业角度审视UI设计的合理性。
 ```
-使评审Agent能理解图片内容而无需直接查看图片文件。
 
 ### 第三步：准备知识注入
 
