@@ -1,0 +1,40 @@
+{
+  "enabled_agents": ["planner", "client_programmer", "server_programmer", "tester", "agent_expert"],
+  "no_knowledge": false,
+
+  "project_name": "星际征途",
+  "genre": "SLG",
+  "tech_stack": "Unity 2022 + C# + Lua",
+  "art_style": "写实3D",
+  "target_platform": "iOS / Android",
+  "team_size": "30人",
+  "project_phase": "开发期",
+  "existing_systems": ["战斗系统", "背包系统", "任务系统", "社交系统", "公会系统", "邮件系统"],
+  "constraints": ["需要支持弱网环境", "单包体不超过1.5GB", "需要支持热更新"],
+
+  "game_knowledge_dir": "config/game-knowledge",
+  "game_knowledge_files": {
+    "_all": ["design-philosophy.md", "worldview.md"],
+    "planner":    ["game-systems-overview.md", "economy-model.md", "design-philosophy.md", "worldview.md"],
+    "client_programmer": ["game-systems-overview.md", "design-philosophy.md"],
+    "server_programmer": ["game-systems-overview.md", "design-philosophy.md"],
+    "artist":     ["worldview.md", "design-philosophy.md"],
+    "tester":     ["game-systems-overview.md", "economy-model.md"],
+    "operator":   ["game-systems-overview.md", "economy-model.md", "design-philosophy.md"],
+    "agent_expert": ["game-systems-overview.md", "design-philosophy.md"],
+    "producer":   ["game-systems-overview.md", "economy-model.md", "design-philosophy.md", "worldview.md"]
+  },
+
+  "project_knowledge_dir": "config/project-knowledge",
+  "project_knowledge_files": {
+    "_all": ["existing-systems.md"],
+    "planner":    ["existing-systems.md", "tech-conventions.md"],
+    "client_programmer": ["existing-systems.md", "tech-conventions.md"],
+    "server_programmer": ["existing-systems.md", "tech-conventions.md"],
+    "artist":     ["existing-systems.md", "art-guidelines.md"],
+    "tester":     ["existing-systems.md", "tech-conventions.md"],
+    "operator":   ["existing-systems.md", "operation-guidelines.md"],
+    "agent_expert": ["existing-systems.md", "tech-conventions.md"],
+    "producer":   ["existing-systems.md"]
+  }
+}
