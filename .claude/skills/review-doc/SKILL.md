@@ -1,15 +1,17 @@
 ---
 name: review-doc
-description: 多角色AI评审策划文档。对策划文档进行多轮、多角色（策划/程序/美术/测试/运营）的句子级批注评审，最终由制作人汇总裁决。使用方法：/review-doc <文档路径> [文档类型]
+description: 多角色AI评审文档。支持多团队（游戏团队/互联网产品团队），对文档进行多轮、多角色句子级批注评审，最终由制作人汇总裁决。使用方法：/review-doc <文档路径> [文档类型]
 ---
 
-# 策划文档AI评审
+# 多角色AI文档评审
 
 ## 参数
 
 - `$ARGUMENTS`：使用格式 `<文档路径> [文档类型]`
   - 第一个参数为待评审文档路径（必填）
-  - 第二个参数为文档类型，可选值：系统策划 / 数值策划 / 关卡策划 / 运营策划（默认：系统策划）
+  - 第二个参数为文档类型（可选，默认取当前团队的 `default_doc_type`）
+    - 游戏团队可选：系统策划 / 数值策划 / 关卡策划 / 运营策划
+    - 互联网产品团队可选：产品PRD / 技术方案 / 运营方案 / 商业计划
 
 ## 执行流程
 
@@ -20,8 +22,11 @@ description: 多角色AI评审策划文档。对策划文档进行多轮、多�
 1. 解析 `$ARGUMENTS`，提取文档路径和文档类型
 2. 确认文档路径存在，读取文档内容
 3. 读取项目上下文配置：`.claude/skills/review-doc/config/project-context.json`
-4. 读取 `enabled_agents` 配置（默认 `["planner", "client_programmer", "server_programmer", "artist", "tester", "operator"]`）。后续所有步骤仅针对启用的Agent执行。
-5. 如果 `.review/` 目录已存在：
+4. 读取团队配置：`.claude/skills/review-doc/config/teams.json`
+5. 确定当前团队：从 `project-context.json` 的 `team` 字段获取（默认 `"game"`），然后从 `teams.json` 中加载对应团队配置
+6. 确定启用的Agent：从 `project-context.json` 的 `enabled_agents` 读取。如未配置，使用当前团队的所有Agent。后续所有步骤仅针对启用的Agent执行。每个Agent的 `agent_type`（用于 subagent_type 参数）从团队配置的 `agents[role].agent_type` 获取。
+7. 如果未指定文档类型，使用当前团队的 `default_doc_type`
+8. 如果 `.review/` 目录已存在：
    - 如果包含已完成的评审（有 `report.md`），先自动存档：
      ```bash
      python .claude/skills/review-doc/scripts/archive_review.py
@@ -30,12 +35,12 @@ description: 多角色AI评审策划文档。对策划文档进行多轮、多�
      ```bash
      rm -rf .review
      ```
-6. 运行文档解析（docx文件会自动提取图片到 `.review/images/`）：
+9. 运行文档解析（docx文件会自动提取图片到 `.review/images/`）：
    ```bash
    python .claude/skills/review-doc/scripts/doc_parser.py "$DOC_PATH" --output .review/parsed_doc.json --images-dir .review/images
    ```
-7. 读取 `.review/parsed_doc.json` 确认解析成功
-8. 检查 `parsed_doc.json` 中是否有 `type: "figma"` 的段落。如有且 `project-context.json` 中 `figma.enabled` 为 `true`：
+10. 读取 `.review/parsed_doc.json` 确认解析成功
+11. 检查 `parsed_doc.json` 中是否有 `type: "figma"` 的段落。如有且 `project-context.json` 中 `figma.enabled` 为 `true`：
    - 读取 Figma Token（从环境变量 `FIGMA_TOKEN` 或 `figma.token_env` 指定的环境变量）
    - 如果 Token 存在，运行 Figma 数据提取：
      ```bash
@@ -46,15 +51,16 @@ description: 多角色AI评审策划文档。对策划文档进行多轮、多�
      ```
    - 读取 `.review/figma/figma_data.json` 确认提取成功
    - 如果 Token 不存在，输出提示"未配置 FIGMA_TOKEN，跳过 Figma 数据提取"并继续
-9. 记录评审元信息到 `.review/meta.json`：
+12. 记录评审元信息到 `.review/meta.json`：
    ```json
    {
      "doc_path": "<文档路径>",
      "doc_type": "<文档类型>",
+     "team": "<团队ID，如 game 或 internet>",
      "start_time": "<ISO时间>",
      "max_rounds": 4,
      "convergence_threshold": 0.5,
-     "enabled_agents": ["planner", "client_programmer", "server_programmer", "artist", "tester"],
+     "enabled_agents": ["<启用的角色ID列表>"],
      "no_knowledge": false
    }
    ```
@@ -148,22 +154,17 @@ description: 多角色AI评审策划文档。对策划文档进行多轮、多�
 
 使用 Agent 工具**在同一条消息中并行**派发 `enabled_agents` 中配置的子Agent。
 
-可用Agent（仅派发启用的）：
+**Agent派发规则：** 遍历 `enabled_agents` 列表，对于每个角色ID（如 `planner`、`product_manager`），从当前团队配置的 `agents` 字典中获取其 `agent_type` 字段（如 `review-planner`、`review-product-manager`），作为 Agent 工具的 `subagent_type` 参数。
 
-- Agent `review-planner`（planner）
-- Agent `review-client-programmer`（client_programmer）
-- Agent `review-server-programmer`（server_programmer）
-- Agent `review-artist`（artist）
-- Agent `review-tester`（tester）
-- Agent `review-operator`（operator）
-- Agent `review-agent-expert`（agent_expert）
+例如，游戏团队派发：`review-planner`、`review-client-programmer`、`review-tester`...
+互联网产品团队派发：`review-product-manager`、`review-developer`、`review-qa`...
 
 每个Agent的prompt格式（根据 `no_knowledge` 配置选择不同模板）：
 
 **当 `no_knowledge` 为 `false`（默认）时：**
 
 ```
-请评审以下策划文档。
+请评审以下文档。
 
 文档类型：{doc_type}
 项目名称：{project_name}
@@ -182,7 +183,7 @@ description: 多角色AI评审策划文档。对策划文档进行多轮、多�
 **当 `no_knowledge` 为 `true` 时（不注入任何项目信息）：**
 
 ```
-请评审以下策划文档。
+请评审以下文档。
 
 文档类型：{doc_type}
 评审轮次：第1轮（独立评审）
@@ -273,14 +274,10 @@ python .claude/skills/review-doc/scripts/convergence.py --review-dir .review --r
 你上一轮的评审结果：
 {.review/r{N-1}/{role}.json 的内容}
 
-其他角色上一轮的评审结果：
---- 策划 ---
-{.review/r{N-1}/planner.json 的内容}
---- 客户端程序 ---
-{.review/r{N-1}/client_programmer.json 的内容}
---- 服务器程序 ---
-{.review/r{N-1}/server_programmer.json 的内容}
-（以此类推，跳过自己的角色）
+其他角色上一轮的评审结果（遍历 enabled_agents，跳过自己的角色，使用团队配置中的 label 作为标题）：
+--- {角色label} ---
+{.review/r{N-1}/{role}.json 的内容}
+（对每个启用的角色重复，跳过当前角色自己）
 
 原始文档（图片已替换为文字描述）：
 {文档全文，其中图片段落替换为 [图片 image_XXX.png: 描述] 格式}
@@ -352,19 +349,10 @@ python .claude/skills/review-doc/scripts/score_calculator.py --review-dir .revie
 **以下为两种模式共用的prompt后续部分：**
 
 ```
-各角色最后一轮评审结果：
---- 策划 ---
-{最后一轮 planner.json}
---- 客户端程序 ---
-{最后一轮 client_programmer.json}
---- 服务器程序 ---
-{最后一轮 server_programmer.json}
---- 美术 ---
-{最后一轮 artist.json}
---- 测试 ---
-{最后一轮 tester.json}
---- 运营 ---
-{最后一轮 operator.json}
+各角色最后一轮评审结果（遍历 enabled_agents，使用团队配置中的 label 作为标题）：
+--- {角色label} ---
+{最后一轮 {role}.json}
+（对每个启用的角色重复）
 
 计算得分：
 {calculated_scores.json 的内容}

@@ -5,8 +5,9 @@ import argparse
 from pathlib import Path
 
 
-# 通用维度的角色权重
-ROLE_WEIGHTS = {
+# ─── 游戏团队权重 ────────────────────────────────────────
+
+GAME_ROLE_WEIGHTS = {
     "completeness":      {"planner": 0.30, "client_programmer": 0.10, "server_programmer": 0.10, "artist": 0.10, "tester": 0.25, "operator": 0.15, "agent_expert": 0.15},
     "feasibility":       {"planner": 0.15, "client_programmer": 0.15, "server_programmer": 0.25, "artist": 0.15, "tester": 0.15, "operator": 0.15, "agent_expert": 0.35},
     "clarity":           {"planner": 0.20, "client_programmer": 0.10, "server_programmer": 0.10, "artist": 0.20, "tester": 0.20, "operator": 0.20, "agent_expert": 0.20},
@@ -17,8 +18,7 @@ ROLE_WEIGHTS = {
     "project_fit":       {"planner": 0.25, "client_programmer": 0.15, "server_programmer": 0.10, "artist": 0.15, "tester": 0.15, "operator": 0.20, "agent_expert": 0.20},
 }
 
-# 通用维度的文档类型权重（占总分百分比）
-DOC_TYPE_WEIGHTS = {
+GAME_DOC_TYPE_WEIGHTS = {
     "系统策划": {"completeness": 15, "feasibility": 12, "clarity": 10, "risk_control": 8,
                 "player_experience": 8, "complexity": 8, "maintainability": 7, "project_fit": 7},
     "数值策划": {"completeness": 12, "feasibility": 10, "clarity": 12, "risk_control": 8,
@@ -29,13 +29,65 @@ DOC_TYPE_WEIGHTS = {
                 "player_experience": 8, "complexity": 5, "maintainability": 7, "project_fit": 10},
 }
 
-# 角色专属维度在总分中的占比
-ROLE_SPECIFIC_WEIGHTS = {
+GAME_ROLE_SPECIFIC_WEIGHTS = {
     "系统策划": {"planner": 7, "client_programmer": 4, "server_programmer": 4, "artist": 4, "tester": 4, "operator": 3, "agent_expert": 5},
     "数值策划": {"planner": 8, "client_programmer": 3, "server_programmer": 3, "artist": 3, "tester": 4, "operator": 5, "agent_expert": 4},
     "关卡策划": {"planner": 8, "client_programmer": 3, "server_programmer": 3, "artist": 6, "tester": 3, "operator": 3, "agent_expert": 4},
     "运营策划": {"planner": 5, "client_programmer": 3, "server_programmer": 3, "artist": 3, "tester": 5, "operator": 12, "agent_expert": 4},
 }
+
+# ─── 互联网产品团队权重 ──────────────────────────────────
+
+INTERNET_ROLE_WEIGHTS = {
+    "completeness":      {"product_manager": 0.30, "developer": 0.15, "qa": 0.25, "marketing": 0.15, "agent_expert": 0.15},
+    "feasibility":       {"product_manager": 0.15, "developer": 0.30, "qa": 0.15, "marketing": 0.10, "agent_expert": 0.30},
+    "clarity":           {"product_manager": 0.25, "developer": 0.20, "qa": 0.25, "marketing": 0.15, "agent_expert": 0.15},
+    "risk_control":      {"product_manager": 0.20, "developer": 0.25, "qa": 0.25, "marketing": 0.10, "agent_expert": 0.20},
+    "player_experience": {"product_manager": 0.35, "developer": 0.15, "qa": 0.15, "marketing": 0.25, "agent_expert": 0.10},
+    "complexity":        {"product_manager": 0.20, "developer": 0.30, "qa": 0.15, "marketing": 0.10, "agent_expert": 0.25},
+    "maintainability":   {"product_manager": 0.15, "developer": 0.30, "qa": 0.20, "marketing": 0.10, "agent_expert": 0.25},
+    "project_fit":       {"product_manager": 0.30, "developer": 0.15, "qa": 0.10, "marketing": 0.25, "agent_expert": 0.20},
+}
+
+INTERNET_DOC_TYPE_WEIGHTS = {
+    "产品PRD":   {"completeness": 15, "feasibility": 10, "clarity": 12, "risk_control": 8,
+                  "player_experience": 10, "complexity": 8, "maintainability": 7, "project_fit": 5},
+    "技术方案":  {"completeness": 12, "feasibility": 15, "clarity": 10, "risk_control": 10,
+                  "player_experience": 5, "complexity": 10, "maintainability": 10, "project_fit": 3},
+    "运营方案":  {"completeness": 12, "feasibility": 10, "clarity": 10, "risk_control": 8,
+                  "player_experience": 8, "complexity": 5, "maintainability": 7, "project_fit": 15},
+    "商业计划":  {"completeness": 15, "feasibility": 12, "clarity": 10, "risk_control": 10,
+                  "player_experience": 5, "complexity": 5, "maintainability": 5, "project_fit": 13},
+}
+
+INTERNET_ROLE_SPECIFIC_WEIGHTS = {
+    "产品PRD":   {"product_manager": 10, "developer": 5, "qa": 5, "marketing": 7, "agent_expert": 5},
+    "技术方案":  {"product_manager": 5, "developer": 12, "qa": 7, "marketing": 3, "agent_expert": 8},
+    "运营方案":  {"product_manager": 7, "developer": 3, "qa": 5, "marketing": 12, "agent_expert": 5},
+    "商业计划":  {"product_manager": 10, "developer": 3, "qa": 3, "marketing": 10, "agent_expert": 5},
+}
+
+# ─── 团队权重索引 ────────────────────────────────────────
+
+TEAM_WEIGHTS = {
+    "game": {
+        "role_weights": GAME_ROLE_WEIGHTS,
+        "doc_type_weights": GAME_DOC_TYPE_WEIGHTS,
+        "role_specific_weights": GAME_ROLE_SPECIFIC_WEIGHTS,
+        "default_roles": ["planner", "client_programmer", "server_programmer", "artist", "tester", "operator", "agent_expert"],
+    },
+    "internet": {
+        "role_weights": INTERNET_ROLE_WEIGHTS,
+        "doc_type_weights": INTERNET_DOC_TYPE_WEIGHTS,
+        "role_specific_weights": INTERNET_ROLE_SPECIFIC_WEIGHTS,
+        "default_roles": ["product_manager", "developer", "qa", "marketing", "agent_expert"],
+    },
+}
+
+# 向后兼容别名
+ROLE_WEIGHTS = GAME_ROLE_WEIGHTS
+DOC_TYPE_WEIGHTS = GAME_DOC_TYPE_WEIGHTS
+ROLE_SPECIFIC_WEIGHTS = GAME_ROLE_SPECIFIC_WEIGHTS
 
 
 def calculate_final_scores(review_dir: str, doc_type: str) -> dict:
@@ -53,13 +105,17 @@ def calculate_final_scores(review_dir: str, doc_type: str) -> dict:
 
     last_round_dir = round_dirs[-1]
 
-    # 从 meta.json 读取启用的角色，回退到全部角色
+    # 从 meta.json 读取团队和启用的角色
     meta_path = review_path / "meta.json"
     if meta_path.exists():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        roles = meta.get("enabled_agents", ["planner", "client_programmer", "server_programmer", "artist", "tester", "operator", "agent_expert"])
+        team_id = meta.get("team", "game")
+        team_cfg = TEAM_WEIGHTS.get(team_id, TEAM_WEIGHTS["game"])
+        roles = meta.get("enabled_agents", team_cfg["default_roles"])
     else:
-        roles = ["planner", "client_programmer", "server_programmer", "artist", "tester", "operator", "agent_expert"]
+        team_id = "game"
+        team_cfg = TEAM_WEIGHTS["game"]
+        roles = team_cfg["default_roles"]
 
     role_data = {}
     for role in roles:
@@ -72,7 +128,10 @@ def calculate_final_scores(review_dir: str, doc_type: str) -> dict:
         sys.exit(1)
 
     # 计算通用维度加权得分
-    dim_weights = DOC_TYPE_WEIGHTS.get(doc_type, DOC_TYPE_WEIGHTS["系统策划"])
+    team_doc_weights = team_cfg["doc_type_weights"]
+    team_role_weights = team_cfg["role_weights"]
+    fallback_doc = list(team_doc_weights.keys())[0]
+    dim_weights = team_doc_weights.get(doc_type, team_doc_weights[fallback_doc])
     common_result = {}
     total_common = 0.0
 
@@ -85,7 +144,7 @@ def calculate_final_scores(review_dir: str, doc_type: str) -> dict:
             if role not in role_data:
                 continue
             score = role_data[role].get("common_scores", {}).get(dim, {}).get("score", 5)
-            role_weight = ROLE_WEIGHTS[dim][role]
+            role_weight = team_role_weights.get(dim, {}).get(role, 0.15)
             weighted_score += score * role_weight
             total_weight += role_weight
             role_detail[role] = score
@@ -105,7 +164,9 @@ def calculate_final_scores(review_dir: str, doc_type: str) -> dict:
         }
 
     # 计算角色专属维度得分
-    role_specific_weights = ROLE_SPECIFIC_WEIGHTS.get(doc_type, ROLE_SPECIFIC_WEIGHTS["系统策划"])
+    team_rsp_weights = team_cfg["role_specific_weights"]
+    fallback_rsp = list(team_rsp_weights.keys())[0]
+    role_specific_weights = team_rsp_weights.get(doc_type, team_rsp_weights[fallback_rsp])
     role_specific_result = {}
     total_role_specific = 0.0
 

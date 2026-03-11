@@ -1,4 +1,4 @@
-import type { ReviewSession, ReviewStatus, ReviewSummary, HumanComment } from '../types/review';
+import type { ReviewSession, ReviewStatus, ReviewSummary, HumanComment, TeamInfo } from '../types/review';
 
 const API_BASE = '/api/reviews';
 
@@ -19,6 +19,7 @@ async function postJson<T>(url: string, body: any): Promise<T> {
 }
 
 export const reviewApi = {
+  getTeams: () => fetchJson<Record<string, TeamInfo>>('/api/teams'),
   listReviews: () => fetchJson<ReviewSummary[]>(API_BASE),
   getReview: (id: string = 'current') => fetchJson<ReviewSession>(`${API_BASE}/${id}`),
   getStatus: (id: string = 'current') => fetchJson<ReviewStatus>(`${API_BASE}/${id}/status`),

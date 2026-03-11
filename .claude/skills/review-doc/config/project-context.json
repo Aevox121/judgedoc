@@ -1,4 +1,5 @@
 {
+  "team": "game",
   "enabled_agents": ["planner", "client_programmer", "server_programmer", "tester", "agent_expert"],
   "no_knowledge": false,
 

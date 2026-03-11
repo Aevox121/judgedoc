@@ -24,6 +24,10 @@ ROLE_NAMES = {
     "tester": "测试",
     "operator": "运营",
     "agent_expert": "Agent专家",
+    "product_manager": "产品经理",
+    "developer": "程序开发",
+    "qa": "质量保证",
+    "marketing": "市场运营",
 }
 
 
@@ -49,13 +53,17 @@ def generate_report(review_dir: str, output_path: str) -> None:
         parsed = json.loads(parsed_file.read_text(encoding="utf-8"))
         doc_info = parsed.get("source", "未知文档")
 
-    # 从 meta.json 读取启用的角色
+    # 从 meta.json 读取团队和启用的角色
     meta_path = review_path / "meta.json"
+    default_game_roles = ["planner", "client_programmer", "server_programmer", "artist", "tester", "operator", "agent_expert"]
+    default_internet_roles = ["product_manager", "developer", "qa", "marketing", "agent_expert"]
     if meta_path.exists():
         meta = json.loads(meta_path.read_text(encoding="utf-8"))
-        enabled_roles = meta.get("enabled_agents", ["planner", "client_programmer", "server_programmer", "artist", "tester", "operator", "agent_expert"])
+        team_id = meta.get("team", "game")
+        default_roles = default_internet_roles if team_id == "internet" else default_game_roles
+        enabled_roles = meta.get("enabled_agents", default_roles)
     else:
-        enabled_roles = ["planner", "client_programmer", "server_programmer", "artist", "tester", "operator", "agent_expert"]
+        enabled_roles = default_game_roles
 
     # 确定轮数
     round_dirs = sorted(

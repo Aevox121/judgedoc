@@ -13,7 +13,7 @@ interface Props {
 
 export function DocumentPage({ review }: Props) {
   const enabledRoles = useMemo(
-    () => ROLES.filter(r => !review.enabledAgents || review.enabledAgents.includes(r)),
+    () => (review.enabledAgents || ROLES) as RoleName[],
     [review.enabledAgents],
   );
 
@@ -21,7 +21,7 @@ export function DocumentPage({ review }: Props) {
   const [selectedAnnIds, setSelectedAnnIds] = useState<Set<string> | null>(null);
   const [selectedAnnotationId, setSelectedAnnotationId] = useState<string | undefined>();
   const [filter, setFilter] = useState<FilterState>(() => ({
-    roles: new Set(ROLES.filter(r => !review.enabledAgents || review.enabledAgents.includes(r))),
+    roles: new Set((review.enabledAgents || ROLES) as RoleName[]),
     types: new Set(Object.keys(ANNOTATION_TYPE_LABELS) as AnnotationType[]),
     dimension: null,
     round: null,

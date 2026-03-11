@@ -18,7 +18,18 @@ PROJECT_ROOT = Path(__file__).resolve().parent.parent.parent
 REVIEW_DIR = PROJECT_ROOT / ".review"       # 当前活跃评审
 REVIEWS_DIR = PROJECT_ROOT / ".reviews"     # 存档目录
 
-ROLES = ["planner", "client_programmer", "server_programmer", "artist", "tester", "operator", "agent_expert"]
+GAME_ROLES = ["planner", "client_programmer", "server_programmer", "artist", "tester", "operator", "agent_expert"]
+INTERNET_ROLES = ["product_manager", "developer", "qa", "marketing", "agent_expert"]
+ALL_ROLES = list(set(GAME_ROLES + INTERNET_ROLES))
+TEAM_ROLES = {"game": GAME_ROLES, "internet": INTERNET_ROLES}
+ROLES = GAME_ROLES  # backward compat
+
+
+def _get_team_roles(review_dir: Path) -> tuple[str, list[str]]:
+    """Read team from meta.json and return (team_id, roles_list)."""
+    meta = _read_json(review_dir / "meta.json") or {}
+    team_id = meta.get("team", "game")
+    return team_id, TEAM_ROLES.get(team_id, GAME_ROLES)
 
 
 # ─── 路径解析 ───────────────────────────────────────────────
@@ -284,10 +295,12 @@ def _infer_status(review_dir: Path) -> dict:
     current_dir = review_dir / f"r{current_round}"
 
     meta = _read_json(review_dir / "meta.json") or {}
-    enabled_agents = meta.get("enabled_agents", ROLES)
+    team_id = meta.get("team", "game")
+    team_roles = TEAM_ROLES.get(team_id, GAME_ROLES)
+    enabled_agents = meta.get("enabled_agents", team_roles)
 
     agent_status = {}
-    for role in ROLES:
+    for role in team_roles:
         if role not in enabled_agents:
             agent_status[role] = {"role": role, "state": "disabled"}
             continue
@@ -331,11 +344,12 @@ def _infer_status(review_dir: Path) -> dict:
 
 
 def _build_rounds(review_dir: Path) -> list[dict]:
+    _, team_roles = _get_team_roles(review_dir)
     rounds = []
     for rd in _get_round_dirs(review_dir):
         round_num = int(rd.name[1:])
         roles_data = {}
-        for role in ROLES:
+        for role in team_roles:
             data = _read_json(rd / f"{role}.json")
             if data:
                 roles_data[role] = _normalize_role_data(data, review_dir)
@@ -355,7 +369,9 @@ def _build_review_response(review_dir: Path, review_id: str) -> dict:
 
     doc_path = meta.get("doc_path") or (parsed.get("source", "") if parsed else "")
     doc_type = meta.get("doc_type") or (scores.get("doc_type", "系统策划") if scores else "系统策划")
-    enabled_agents = meta.get("enabled_agents", ROLES)
+    team_id = meta.get("team", "game")
+    team_roles = TEAM_ROLES.get(team_id, GAME_ROLES)
+    enabled_agents = meta.get("enabled_agents", team_roles)
     title = archive_meta.get("title", "")
 
     image_descriptions = _read_json(review_dir / "image_descriptions.json") or {}
@@ -368,6 +384,7 @@ def _build_review_response(review_dir: Path, review_id: str) -> dict:
         "title": title,
         "docPath": doc_path,
         "docType": doc_type,
+        "team": team_id,
         "reviewTime": meta.get("start_time", status["lastUpdate"]),
         "totalRounds": len(rounds),
         "parsedDoc": parsed,
@@ -402,6 +419,7 @@ def _build_review_summary(review_dir: Path, review_id: str) -> dict:
         "title": archive_meta.get("title", default_title),
         "docPath": doc_path,
         "docType": meta.get("doc_type", "系统策划"),
+        "team": meta.get("team", "game"),
         "rating": scores.get("rating") if scores else None,
         "totalScore": scores.get("total_score") if scores else None,
         "totalRounds": len(round_dirs),
@@ -409,6 +427,14 @@ def _build_review_summary(review_dir: Path, review_id: str) -> dict:
         "createdAt": meta.get("start_time", ""),
         "phase": "completed" if has_report else "reviewing",
     }
+
+
+@app.get("/api/teams")
+def list_teams():
+    """返回所有可用团队配置。"""
+    teams_file = PROJECT_ROOT / ".claude" / "skills" / "review-doc" / "config" / "teams.json"
+    data = _read_json(teams_file) or {}
+    return data
 
 
 @app.get("/api/reviews")
@@ -449,8 +475,9 @@ def get_round(review_id: str, round_num: int):
     rd = review_dir / f"r{round_num}"
     if not rd.exists():
         raise HTTPException(404, f"Round {round_num} not found")
+    _, team_roles = _get_team_roles(review_dir)
     roles_data = {}
-    for role in ROLES:
+    for role in team_roles:
         data = _read_json(rd / f"{role}.json")
         if data:
             roles_data[role] = data

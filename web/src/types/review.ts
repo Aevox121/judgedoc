@@ -10,14 +10,16 @@ export type ReviewPhase =
   | 'completed';
 
 export type AgentState = 'pending' | 'running' | 'completed' | 'failed' | 'disabled';
-export type RoleName = 'planner' | 'client_programmer' | 'server_programmer' | 'artist' | 'tester' | 'operator' | 'agent_expert';
+export type RoleName = 'planner' | 'client_programmer' | 'server_programmer' | 'artist' | 'tester' | 'operator' | 'agent_expert'
+  | 'product_manager' | 'developer' | 'qa' | 'marketing';
+export type TeamId = 'game' | 'internet';
 export type AnnotationType = 'concern' | 'suggestion' | 'question' | 'approval';
 export type ReplyType = 'agree' | 'disagree' | 'supplement';
 export type Rating = 'S' | 'A' | 'B' | 'C' | 'D';
 
 export const ROLES: RoleName[] = ['planner', 'client_programmer', 'server_programmer', 'artist', 'tester', 'operator', 'agent_expert'];
 
-export const ROLE_LABELS: Record<RoleName | 'producer', string> = {
+export const ROLE_LABELS: Record<string, string> = {
   planner: '策划',
   client_programmer: '客户端程序',
   server_programmer: '服务器程序',
@@ -26,9 +28,13 @@ export const ROLE_LABELS: Record<RoleName | 'producer', string> = {
   operator: '运营',
   agent_expert: 'Agent专家',
   producer: '制作人',
+  product_manager: '产品经理',
+  developer: '程序开发',
+  qa: '质量保证',
+  marketing: '市场运营',
 };
 
-export const ROLE_COLORS: Record<RoleName | 'producer', string> = {
+export const ROLE_COLORS: Record<string, string> = {
   planner: '#3B82F6',
   client_programmer: '#10B981',
   server_programmer: '#059669',
@@ -37,6 +43,24 @@ export const ROLE_COLORS: Record<RoleName | 'producer', string> = {
   operator: '#EF4444',
   agent_expert: '#06B6D4',
   producer: '#6B7280',
+  product_manager: '#7C3AED',
+  developer: '#2563EB',
+  qa: '#D97706',
+  marketing: '#DC2626',
+};
+
+export interface TeamInfo {
+  id: string;
+  name: string;
+  description: string;
+  agents: Record<string, { label: string; agent_type: string }>;
+  doc_types: string[];
+  default_doc_type: string;
+}
+
+export const TEAM_LABELS: Record<TeamId, string> = {
+  game: '游戏团队',
+  internet: '互联网产品团队',
 };
 
 export const DIMENSION_LABELS: Record<string, string> = {
@@ -105,6 +129,7 @@ export interface ReviewSummary {
   title: string;
   docPath: string;
   docType: string;
+  team?: TeamId;
   rating: Rating | null;
   totalScore: number | null;
   totalRounds: number;
@@ -118,6 +143,7 @@ export interface ReviewSession {
   title: string;
   docPath: string;
   docType: string;
+  team?: TeamId;
   reviewTime: string;
   totalRounds: number;
   parsedDoc: ParsedDocument;
