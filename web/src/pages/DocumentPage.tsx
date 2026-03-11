@@ -1,9 +1,11 @@
 import { useState, useMemo, useCallback, useRef } from 'react';
-import type { ReviewSession, Annotation, Reply, RoleName, AnnotationType } from '../types/review';
+import type { ReviewSession, Annotation, Reply, RoleName, AnnotationType, HumanComment } from '../types/review';
 import { ROLES, ANNOTATION_TYPE_LABELS } from '../types/review';
 import { DocumentRenderer } from '../components/document/DocumentRenderer';
 import { AnnotationCard } from '../components/document/AnnotationCard';
 import { AnnotationFilter, type FilterState } from '../components/document/AnnotationFilter';
+import { reviewApi } from '../api/reviewApi';
+import { isExportMode } from '../exportMode';
 
 interface Props {
   review: ReviewSession;
@@ -24,6 +26,41 @@ export function DocumentPage({ review }: Props) {
     dimension: null,
     round: null,
   }));
+
+  // Human comments state
+  const [humanComments, setHumanComments] = useState<HumanComment[]>(
+    () => review.humanComments || [],
+  );
+
+  const commentMap = useMemo(() => {
+    const map = new Map<string, HumanComment[]>();
+    for (const c of humanComments) {
+      const list = map.get(c.annotation_id) || [];
+      list.push(c);
+      map.set(c.annotation_id, list);
+    }
+    return map;
+  }, [humanComments]);
+
+  const handleAddComment = useCallback(async (annotationId: string, content: string) => {
+    if (isExportMode()) return;
+    try {
+      const comment = await reviewApi.postComment(review.id, annotationId, content);
+      setHumanComments((prev) => [...prev, comment]);
+    } catch (e) {
+      console.error('Failed to add comment:', e);
+    }
+  }, [review.id]);
+
+  const handleDeleteComment = useCallback(async (commentId: string) => {
+    if (isExportMode()) return;
+    try {
+      await reviewApi.deleteComment(review.id, commentId);
+      setHumanComments((prev) => prev.filter((c) => c.id !== commentId));
+    } catch (e) {
+      console.error('Failed to delete comment:', e);
+    }
+  }, [review.id]);
 
   const { annotations, replyMap } = useMemo(() => {
     // Deduplicate annotations by ID across rounds:
@@ -205,8 +242,11 @@ export function DocumentPage({ review }: Props) {
                 key={ann.id}
                 annotation={ann}
                 replies={replyMap.get(ann.id) || []}
+                comments={commentMap.get(ann.id) || []}
                 isSelected={ann.id === selectedAnnotationId}
                 onClick={() => handleAnnotationClick(ann)}
+                onAddComment={handleAddComment}
+                onDeleteComment={handleDeleteComment}
               />
             ))
           )}

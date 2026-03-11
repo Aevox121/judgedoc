@@ -128,6 +128,7 @@ export interface ReviewSession {
   enabledAgents?: string[];
   imageDescriptions?: Record<string, string>;
   figmaData?: FigmaItem[];
+  humanComments?: HumanComment[];
 }
 
 export interface ParsedDocument {
@@ -198,6 +199,7 @@ export interface Annotation {
   original_text: string;
   type: AnnotationType;
   content: string;
+  suggestion: string;
   dimension: string;
   score_impact: number;
   _role?: string;
@@ -217,6 +219,14 @@ export interface ScoreRevision {
   old_score: number;
   new_score: number;
   reason: string;
+}
+
+export interface HumanComment {
+  id: string;
+  annotation_id: string;
+  content: string;
+  author: string;
+  created_at: string;
 }
 
 export interface CalculatedScores {

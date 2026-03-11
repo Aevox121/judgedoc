@@ -5,7 +5,7 @@ from pathlib import Path
 from datetime import datetime
 from urllib.parse import quote
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException, Query, Body
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, HTMLResponse
 
@@ -180,6 +180,7 @@ def _normalize_role_data(data: dict, review_dir: Path) -> dict:
         ann.setdefault("sentence_index", 0)
         ann.setdefault("original_text", "")
         ann.setdefault("content", "")
+        ann.setdefault("suggestion", "")
         ann.setdefault("dimension", "")
         ann.setdefault("score_impact", 0)
 
@@ -360,6 +361,7 @@ def _build_review_response(review_dir: Path, review_id: str) -> dict:
     image_descriptions = _read_json(review_dir / "image_descriptions.json") or {}
     figma_data_raw = _read_json(review_dir / "figma" / "figma_data.json")
     figma_items = figma_data_raw.get("figma_items", []) if figma_data_raw else []
+    human_comments = _read_json(review_dir / "human_comments.json") or []
 
     return {
         "id": review_id,
@@ -376,6 +378,7 @@ def _build_review_response(review_dir: Path, review_id: str) -> dict:
         "imageDescriptions": image_descriptions,
         "enabledAgents": enabled_agents,
         "figmaData": figma_items,
+        "humanComments": human_comments,
     }
 
 
@@ -537,6 +540,59 @@ def get_errors(review_id: str):
     review_dir = _resolve_review_dir(review_id)
     errors = _read_json(review_dir / "errors.json")
     return errors or []
+
+
+# ─── 人类评论 ─────────────────────────────────────────────
+
+def _comments_path(review_dir: Path) -> Path:
+    return review_dir / "human_comments.json"
+
+
+def _load_comments(review_dir: Path) -> list[dict]:
+    return _read_json(_comments_path(review_dir)) or []
+
+
+def _save_comments(review_dir: Path, comments: list[dict]):
+    _comments_path(review_dir).write_text(
+        json.dumps(comments, ensure_ascii=False, indent=2), encoding="utf-8"
+    )
+
+
+@app.get("/api/reviews/{review_id}/comments")
+def get_comments(review_id: str):
+    review_dir = _resolve_review_dir(review_id)
+    return _load_comments(review_dir)
+
+
+@app.post("/api/reviews/{review_id}/comments")
+def add_comment(review_id: str, body: dict = Body(...)):
+    review_dir = _resolve_review_dir(review_id)
+    comments = _load_comments(review_dir)
+    comment = {
+        "id": f"hc-{datetime.now().strftime('%Y%m%d%H%M%S')}-{len(comments)}",
+        "annotation_id": body.get("annotation_id", ""),
+        "content": body.get("content", "").strip(),
+        "author": body.get("author", "评审者").strip() or "评审者",
+        "created_at": datetime.now().isoformat(),
+    }
+    if not comment["content"]:
+        raise HTTPException(400, "Comment content is required")
+    if not comment["annotation_id"]:
+        raise HTTPException(400, "annotation_id is required")
+    comments.append(comment)
+    _save_comments(review_dir, comments)
+    return comment
+
+
+@app.delete("/api/reviews/{review_id}/comments/{comment_id}")
+def delete_comment(review_id: str, comment_id: str):
+    review_dir = _resolve_review_dir(review_id)
+    comments = _load_comments(review_dir)
+    new_comments = [c for c in comments if c.get("id") != comment_id]
+    if len(new_comments) == len(comments):
+        raise HTTPException(404, f"Comment '{comment_id}' not found")
+    _save_comments(review_dir, new_comments)
+    return {"ok": True}
 
 
 if __name__ == "__main__":

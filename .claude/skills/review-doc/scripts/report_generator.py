@@ -209,6 +209,8 @@ def generate_report(review_dir: str, output_path: str) -> None:
             if ann.get("original_text"):
                 lines.append(f"  > {ann['original_text']}")
             lines.append(f"  {ann.get('content', '')}")
+            if ann.get("suggestion"):
+                lines.append(f"  **修改建议**: {ann['suggestion']}")
             lines.append("")
 
     report = "\n".join(lines)

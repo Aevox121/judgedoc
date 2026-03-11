@@ -102,6 +102,7 @@ Agent在批注时使用此坐标系统，同时附带 `original_text` 字段用�
   "original_text": "战斗系统采用帧同步方案",
   "type": "concern",
   "content": "帧同步对网络质量要求高，建议补充弱网降级方案",
+  "suggestion": "建议增加状态同步降级方案：当检测到丢包率>5%时自动切换为状态同步模式，并在文档中补充弱网环境下的具体处理流程",
   "dimension": "feasibility",
   "score_impact": -1.5
 }
@@ -117,6 +118,7 @@ Agent在批注时使用此坐标系统，同时附带 `original_text` 字段用�
 | `original_text` | string | 是 | 被批注的原文句子，用于人类阅读和校验 |
 | `type` | string | 是 | 批注类型，见 3.2 |
 | `content` | string | 是 | 批注内容，Agent的评审意见 |
+| `suggestion` | string | 是 | 修改建议，针对该批注给出具体可操作的改进方向（type为approval时可为空） |
 | `dimension` | string | 是 | 关联的评分维度（通用维度或角色专属维度） |
 | `score_impact` | float | 是 | 对该维度评分的影响值（正数为加分，负数为扣分） |
 
@@ -225,6 +227,7 @@ planner-R1-003: [concern] 帧同步方案在弱网下不可行
       "original_text": "战斗系统采用帧同步方案",
       "type": "concern",
       "content": "帧同步对弱网环境极不友好...",
+      "suggestion": "补充弱网降级方案，明确丢包阈值和降级后的同步策略",
       "dimension": "feasibility",
       "score_impact": -1.5
     }

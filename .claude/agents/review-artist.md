@@ -110,6 +110,7 @@ model: opus
       "original_text": "引用的原文句子",
       "type": "concern",
       "content": "批注内容",
+      "suggestion": "具体的修改建议，说明应该如何改进这段内容",
       "dimension": "art_requirement_clarity",
       "score_impact": -1.0
     }

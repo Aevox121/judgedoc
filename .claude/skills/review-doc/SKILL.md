@@ -208,7 +208,7 @@ JSON格式参考你的Agent定义中的输出要求。
 - 写入文件前请确保JSON格式合法。
 
 【批注格式规则】
-- annotations数组中的每条批注必须包含以下字段：paragraph_index（整数）、sentence_index（整数）、original_text（原文引用）、type（concern/suggestion/approval/question）、content（批注内容）、dimension（关联维度）、score_impact（对该维度的分数影响，如-1.0）
+- annotations数组中的每条批注必须包含以下字段：paragraph_index（整数）、sentence_index（整数）、original_text（原文引用）、type（concern/suggestion/approval/question）、content（批注内容）、suggestion（修改建议，针对该批注给出具体可操作的改进方向；type为approval时可留空）、dimension（关联维度）、score_impact（对该维度的分数影响，如-1.0）
 - 不要使用target、target_index、quote、comment、category、severity等非标准字段名
 ```
 
@@ -302,7 +302,7 @@ python .claude/skills/review-doc/scripts/convergence.py --review-dir .review --r
 - 写入文件前请确保JSON格式合法。
 
 【批注格式规则】
-- annotations数组中的每条批注必须使用标准字段名：paragraph_index、sentence_index、original_text、type、content、dimension、score_impact
+- annotations数组中的每条批注必须使用标准字段名：paragraph_index、sentence_index、original_text、type、content、suggestion、dimension、score_impact
 - 不要使用target、target_index、quote、comment、category、severity等非标准字段名
 ```
 

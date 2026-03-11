@@ -1,21 +1,50 @@
+import { useState } from 'react';
 import {
   ROLE_LABELS, ROLE_COLORS, ANNOTATION_TYPE_LABELS, ANNOTATION_TYPE_COLORS,
   DIMENSION_LABELS, type Annotation, type Reply, type RoleName, type AnnotationType,
+  type HumanComment,
 } from '../../types/review';
+import { isExportMode } from '../../exportMode';
 
 interface Props {
   annotation: Annotation;
   replies: Reply[];
+  comments: HumanComment[];
   isSelected?: boolean;
   onClick?: () => void;
+  onAddComment?: (annotationId: string, content: string) => void;
+  onDeleteComment?: (commentId: string) => void;
 }
 
-export function AnnotationCard({ annotation, replies, isSelected, onClick }: Props) {
+export function AnnotationCard({ annotation, replies, comments, isSelected, onClick, onAddComment, onDeleteComment }: Props) {
   const role = (annotation._role || 'planner') as RoleName;
   const color = ROLE_COLORS[role] || '#6B7280';
   const typeColor = ANNOTATION_TYPE_COLORS[annotation.type as AnnotationType] || '#6B7280';
   const typeLabel = ANNOTATION_TYPE_LABELS[annotation.type as AnnotationType] || annotation.type;
   const dimLabel = DIMENSION_LABELS[annotation.dimension] || annotation.dimension;
+
+  const [draft, setDraft] = useState('');
+  const [showInput, setShowInput] = useState(false);
+  const exportMode = isExportMode();
+
+  const handleSubmit = () => {
+    const text = draft.trim();
+    if (!text || !onAddComment) return;
+    onAddComment(annotation.id, text);
+    setDraft('');
+    setShowInput(false);
+  };
+
+  const handleKeyDown = (e: React.KeyboardEvent) => {
+    if (e.key === 'Enter' && !e.shiftKey) {
+      e.preventDefault();
+      handleSubmit();
+    }
+    if (e.key === 'Escape') {
+      setShowInput(false);
+      setDraft('');
+    }
+  };
 
   return (
     <div
@@ -76,6 +105,14 @@ export function AnnotationCard({ annotation, replies, isSelected, onClick }: Pro
         {/* Content */}
         <p className="text-sm text-gray-700 leading-relaxed">{annotation.content}</p>
 
+        {/* Suggestion */}
+        {annotation.suggestion && (
+          <div className="mt-2 text-xs bg-blue-50 rounded-lg px-3 py-2 border-l-2 border-blue-300">
+            <span className="font-semibold text-blue-600">修改建议：</span>
+            <span className="text-blue-800">{annotation.suggestion}</span>
+          </div>
+        )}
+
         {/* Replies */}
         {replies.length > 0 && (
           <div className="mt-3 border-t border-gray-100 pt-3 space-y-2">
@@ -114,6 +151,86 @@ export function AnnotationCard({ annotation, replies, isSelected, onClick }: Pro
                 </div>
               );
             })}
+          </div>
+        )}
+
+        {/* Human Comments */}
+        {comments.length > 0 && (
+          <div className={`mt-3 border-t border-gray-100 pt-3 space-y-2 ${replies.length === 0 ? '' : ''}`}>
+            <span className="text-[10px] font-semibold text-amber-500 uppercase tracking-wider">
+              评论 ({comments.length})
+            </span>
+            {comments.map((comment) => (
+              <div key={comment.id} className="flex gap-2 text-xs bg-amber-50/50 rounded-lg p-2 group">
+                <span className="w-4 h-4 rounded flex items-center justify-center bg-amber-500 text-white text-[8px] font-bold flex-shrink-0 mt-0.5">
+                  人
+                </span>
+                <div className="flex-1 min-w-0">
+                  <div className="flex items-center gap-1.5 mb-0.5">
+                    <span className="font-semibold text-amber-600">{comment.author}</span>
+                    <span className="text-gray-400">
+                      {comment.created_at?.replace('T', ' ').slice(5, 16)}
+                    </span>
+                    {!exportMode && onDeleteComment && (
+                      <button
+                        className="ml-auto opacity-0 group-hover:opacity-100 text-gray-400 hover:text-red-500 transition-all"
+                        onClick={(e) => { e.stopPropagation(); onDeleteComment(comment.id); }}
+                        title="删除评论"
+                      >
+                        <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                          <path strokeLinecap="round" strokeLinejoin="round" d="M6 18L18 6M6 6l12 12" />
+                        </svg>
+                      </button>
+                    )}
+                  </div>
+                  <p className="text-gray-600 leading-relaxed whitespace-pre-wrap">{comment.content}</p>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+
+        {/* Add Comment Button / Input */}
+        {!exportMode && (
+          <div className="mt-3 border-t border-gray-100 pt-2" onClick={(e) => e.stopPropagation()}>
+            {!showInput ? (
+              <button
+                className="text-xs text-gray-400 hover:text-amber-500 transition-colors flex items-center gap-1"
+                onClick={() => setShowInput(true)}
+              >
+                <svg className="w-3.5 h-3.5" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth={2}>
+                  <path strokeLinecap="round" strokeLinejoin="round" d="M8 12h.01M12 12h.01M16 12h.01M21 12c0 4.418-4.03 8-9 8a9.863 9.863 0 01-4.255-.949L3 20l1.395-3.72C3.512 15.042 3 13.574 3 12c0-4.418 4.03-8 9-8s9 3.582 9 8z" />
+                </svg>
+                添加评论
+              </button>
+            ) : (
+              <div className="space-y-2">
+                <textarea
+                  autoFocus
+                  rows={2}
+                  value={draft}
+                  onChange={(e) => setDraft(e.target.value)}
+                  onKeyDown={handleKeyDown}
+                  placeholder="输入评论... (Enter 发送, Esc 取消)"
+                  className="w-full text-xs border border-gray-200 rounded-md px-2.5 py-1.5 focus:outline-none focus:ring-1 focus:ring-amber-400 focus:border-amber-400 resize-none"
+                />
+                <div className="flex justify-end gap-2">
+                  <button
+                    className="text-xs text-gray-400 hover:text-gray-600 px-2 py-0.5"
+                    onClick={() => { setShowInput(false); setDraft(''); }}
+                  >
+                    取消
+                  </button>
+                  <button
+                    className="text-xs bg-amber-500 text-white px-3 py-0.5 rounded hover:bg-amber-600 disabled:opacity-40 transition-colors"
+                    disabled={!draft.trim()}
+                    onClick={handleSubmit}
+                  >
+                    发送
+                  </button>
+                </div>
+              </div>
+            )}
           </div>
         )}
       </div>
