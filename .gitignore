@@ -21,6 +21,9 @@ logs/
 *.log
 npm-debug.log*
 
+# Local settings
+.claude/settings.local.json
+
 # Editor
 .vscode/*
 !.vscode/extensions.json
@@ -36,5 +39,20 @@ npm-debug.log*
 Thumbs.db
 Desktop.ini
 
-# Test documents (large binary files)
-test/*.docx
+# Test documents
+test/
+
+# Design docs & project notes
+design/
+CLAUDE.md
+TODO.md
+
+# Project-specific config (only .example files are committed)
+.claude/skills/review-doc/config/project-context.json
+.claude/skills/review-doc/config/game-knowledge/*.md
+!.claude/skills/review-doc/config/game-knowledge/*.example.md
+.claude/skills/review-doc/config/project-knowledge/*.md
+!.claude/skills/review-doc/config/project-knowledge/*.example.md
+
+# Temp files (non-essential / debug / test artifacts)
+temp/

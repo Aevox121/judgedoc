@@ -2,19 +2,28 @@ import {
   Radar, RadarChart as RechartsRadarChart, PolarGrid,
   PolarAngleAxis, PolarRadiusAxis, ResponsiveContainer, Legend,
 } from 'recharts';
-import { DIMENSION_LABELS, ROLE_LABELS, ROLE_COLORS, ROLES, type DimensionScore } from '../../types/review';
+import { DIMENSION_LABELS, ROLE_LABELS, ROLE_COLORS, type DimensionScore, type RoleName } from '../../types/review';
 
 interface Props {
   dimensions: Record<string, DimensionScore>;
 }
 
 export function RadarChart({ dimensions }: Props) {
+  // Derive roles from dimension data
+  const roles: RoleName[] = [];
+  const roleSet = new Set<string>();
+  for (const dim of Object.values(dimensions)) {
+    for (const r of Object.keys(dim.role_scores)) {
+      if (!roleSet.has(r)) { roleSet.add(r); roles.push(r as RoleName); }
+    }
+  }
+
   const data = Object.entries(dimensions).map(([key, dim]) => {
     const point: Record<string, string | number> = {
       dimension: DIMENSION_LABELS[key] || key,
       weighted: dim.weighted_score,
     };
-    for (const role of ROLES) {
+    for (const role of roles) {
       point[role] = dim.role_scores[role] ?? 0;
     }
     return point;
@@ -26,7 +35,7 @@ export function RadarChart({ dimensions }: Props) {
         <PolarGrid stroke="#E2E8F0" />
         <PolarAngleAxis dataKey="dimension" tick={{ fontSize: 11, fill: '#64748B' }} />
         <PolarRadiusAxis domain={[0, 10]} tick={{ fontSize: 10, fill: '#94A3B8' }} />
-        {ROLES.map((role) => (
+        {roles.map((role) => (
           <Radar
             key={role}
             name={ROLE_LABELS[role]}

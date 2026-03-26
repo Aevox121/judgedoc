@@ -51,14 +51,15 @@ description: 多角色AI评审文档。支持多团队（游戏团队/互联网�
      ```
    - 读取 `.review/figma/figma_data.json` 确认提取成功
    - 如果 Token 不存在，输出提示"未配置 FIGMA_TOKEN，跳过 Figma 数据提取"并继续
-12. 记录评审元信息到 `.review/meta.json`：
+12. 从 `project-context.json` 读取 `max_rounds`（如未配置，默认4）
+13. 记录评审元信息到 `.review/meta.json`：
    ```json
    {
      "doc_path": "<文档路径>",
      "doc_type": "<文档类型>",
      "team": "<团队ID，如 game 或 internet>",
      "start_time": "<ISO时间>",
-     "max_rounds": 4,
+     "max_rounds": "<从project-context.json读取，默认4>",
      "convergence_threshold": 0.5,
      "enabled_agents": ["<启用的角色ID列表>"],
      "no_knowledge": false
@@ -225,7 +226,7 @@ python .claude/skills/review-doc/scripts/fix_json.py .review/r1/*.json
 所有Agent完成后，运行收敛检查：
 
 ```bash
-python .claude/skills/review-doc/scripts/convergence.py --review-dir .review --round 1 --threshold 0.5 --max-rounds 4
+python .claude/skills/review-doc/scripts/convergence.py --review-dir .review --round 1 --threshold 0.5 --max-rounds {max_rounds}
 ```
 
 解析stdout输出的JSON结果。
@@ -394,7 +395,7 @@ python .claude/skills/review-doc/scripts/archive_review.py --title "<AI生成的
 
 - 所有中间文件存放在 `.review/` 目录
 - 评审完成后 `.review/` 目录保留供用户查阅和Web界面展示
-- 最大评审轮数：4（含Round 1独立评审）
+- 最大评审轮数：从 `project-context.json` 的 `max_rounds` 读取，默认4（含Round 1独立评审）
 - 收敛阈值：0.5（10分制）
 - 所有子Agent统一使用 opus 模型
 - 如果某个Agent调用失败，记录错误到 `.review/errors.json` 并继续

@@ -18,7 +18,7 @@ export function DashboardPage({ review }: Props) {
   const allAnnotations = useMemo(() => {
     const all: Annotation[] = [];
     for (const round of review.rounds) {
-      for (const role of ROLES) {
+      for (const role of Object.keys(round.roles)) {
         const roleData = round.roles[role];
         if (roleData?.annotations) {
           all.push(...roleData.annotations.map((a) => ({ ...a, _role: role, _round: round.round })));

@@ -1,17 +1,17 @@
 {
   "team": "game",
-  "enabled_agents": ["planner", "client_programmer", "server_programmer", "tester", "agent_expert"],
+  "enabled_agents": ["planner", "client_programmer", "server_programmer", "artist", "tester", "operator", "agent_expert"],
   "no_knowledge": false,
 
-  "project_name": "星际征途",
-  "genre": "SLG",
-  "tech_stack": "Unity 2022 + C# + Lua",
-  "art_style": "写实3D",
-  "target_platform": "iOS / Android",
-  "team_size": "30人",
-  "project_phase": "开发期",
-  "existing_systems": ["战斗系统", "背包系统", "任务系统", "社交系统", "公会系统", "邮件系统"],
-  "constraints": ["需要支持弱网环境", "单包体不超过1.5GB", "需要支持热更新"],
+  "project_name": "你的项目名称",
+  "genre": "游戏类型（如 SLG / MMORPG / ARPG）",
+  "tech_stack": "技术栈（如 Unity 2022 + C# + Lua）",
+  "art_style": "美术风格（如 写实3D / 二次元 / 像素）",
+  "target_platform": "目标平台（如 iOS / Android）",
+  "team_size": "团队规模",
+  "project_phase": "项目阶段（如 预研期 / 开发期 / 上线运营）",
+  "existing_systems": ["已有系统1", "已有系统2"],
+  "constraints": ["项目约束1", "项目约束2"],
 
   "game_knowledge_dir": "config/game-knowledge",
   "game_knowledge_files": {
@@ -27,16 +27,6 @@
   },
 
   "project_knowledge_dir": "config/project-knowledge",
-  "figma": {
-    "enabled": true,
-    "token_env": "FIGMA_TOKEN",
-    "default_depth": 3,
-    "max_nodes": 500,
-    "export_scale": 2,
-    "export_format": "png",
-    "timeout_seconds": 30
-  },
-
   "project_knowledge_files": {
     "_all": ["existing-systems.md"],
     "planner":    ["existing-systems.md", "tech-conventions.md"],
@@ -47,5 +37,15 @@
     "operator":   ["existing-systems.md", "operation-guidelines.md"],
     "agent_expert": ["existing-systems.md", "tech-conventions.md"],
     "producer":   ["existing-systems.md"]
+  },
+
+  "figma": {
+    "enabled": false,
+    "token_env": "FIGMA_TOKEN",
+    "default_depth": 3,
+    "max_nodes": 500,
+    "export_scale": 2,
+    "export_format": "png",
+    "timeout_seconds": 30
   }
 }

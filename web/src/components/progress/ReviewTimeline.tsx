@@ -4,6 +4,7 @@ interface Props {
   status: ReviewStatus;
   onSelectRound?: (round: number) => void;
   selectedRound?: number;
+  enabledRoles?: RoleName[];
 }
 
 interface TimelineNode {
@@ -66,7 +67,8 @@ function buildNodes(status: ReviewStatus): TimelineNode[] {
   return nodes;
 }
 
-export function ReviewTimeline({ status, onSelectRound, selectedRound }: Props) {
+export function ReviewTimeline({ status, onSelectRound, selectedRound, enabledRoles }: Props) {
+  const visibleRoles = enabledRoles || ROLES;
   const nodes = buildNodes(status);
 
   return (
@@ -104,7 +106,7 @@ export function ReviewTimeline({ status, onSelectRound, selectedRound }: Props) 
               {/* Agent dots for round nodes */}
               {node.round && node.state !== 'pending' && (
                 <div className="flex gap-1">
-                  {ROLES.map((role) => {
+                  {visibleRoles.map((role) => {
                     const agentKey = `r${node.round}_${role}`;
                     const agent = status.agentStatus[agentKey] || status.agentStatus[role];
                     const isCompleted = agent?.state === 'completed';

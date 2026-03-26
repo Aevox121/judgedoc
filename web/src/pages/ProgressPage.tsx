@@ -1,5 +1,5 @@
 import { useState, useMemo } from 'react';
-import type { ReviewSession, Annotation } from '../types/review';
+import type { ReviewSession, Annotation, RoleName } from '../types/review';
 import { ROLES } from '../types/review';
 import { ReviewTimeline } from '../components/progress/ReviewTimeline';
 import { AgentStatusCard } from '../components/progress/AgentStatusCard';
@@ -13,13 +13,17 @@ interface Props {
 export function ProgressPage({ review }: Props) {
   const { status } = review;
   const [selectedRound, setSelectedRound] = useState<number>(status.currentRound);
+  const enabledRoles = useMemo(
+    () => (review.enabledAgents || ROLES) as RoleName[],
+    [review.enabledAgents],
+  );
 
   const { currentAnnotations, annotationCountsByRole } = useMemo(() => {
     const round = review.rounds.find((r) => r.round === selectedRound);
     if (!round) return { currentAnnotations: [], annotationCountsByRole: {} as Record<string, Record<string, number>> };
     const all: Annotation[] = [];
     const byRole: Record<string, Record<string, number>> = {};
-    for (const role of ROLES) {
+    for (const role of Object.keys(round.roles)) {
       const roleData = round.roles[role];
       if (roleData?.annotations) {
         const anns = roleData.annotations.map((a) => ({ ...a, _role: role, _round: selectedRound }));
@@ -40,10 +44,11 @@ export function ProgressPage({ review }: Props) {
         status={status}
         selectedRound={selectedRound}
         onSelectRound={setSelectedRound}
+        enabledRoles={enabledRoles}
       />
 
-      <div className="grid grid-cols-5 gap-4">
-        {ROLES.map((role) => {
+      <div className={`grid gap-4`} style={{ gridTemplateColumns: `repeat(${enabledRoles.length}, minmax(0, 1fr))` }}>
+        {enabledRoles.map((role) => {
           const agentStatus = status.agentStatus[role];
           return agentStatus ? (
             <AgentStatusCard

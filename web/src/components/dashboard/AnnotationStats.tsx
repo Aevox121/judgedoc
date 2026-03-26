@@ -1,6 +1,6 @@
 import {
   ANNOTATION_TYPE_LABELS, ANNOTATION_TYPE_COLORS, ROLE_LABELS, ROLE_COLORS,
-  ROLES, type Annotation, type AnnotationType, type RoleName,
+  type Annotation, type AnnotationType, type RoleName,
 } from '../../types/review';
 
 interface Props {
@@ -43,7 +43,7 @@ export function AnnotationStats({ annotations }: Props) {
       {/* Role breakdown - horizontal bars */}
       <div className="space-y-2">
         <span className="text-xs font-medium text-gray-500">角色分布</span>
-        {ROLES.map((role) => {
+        {Object.keys(byRole).map((role) => {
           const count = byRole[role] || 0;
           if (count === 0) return null;
           const barWidth = (count / maxRoleCount) * 100;

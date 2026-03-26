@@ -1,4 +1,4 @@
-"""评审数据后端服务 — 支持多评审存档，读取 .review/ 和 .reviews/ 目录。"""
+"""评审数据后端服务 — 支持多评审存档与多团队，读取 .review/ 和 .reviews/ 目录。"""
 import json
 import re
 from pathlib import Path
@@ -624,4 +624,4 @@ def delete_comment(review_id: str, comment_id: str):
 
 if __name__ == "__main__":
     import uvicorn
-    uvicorn.run("main:app", host="0.0.0.0", port=8000, reload=True)
+    uvicorn.run("main:app", host="0.0.0.0", port=8001, reload=True)

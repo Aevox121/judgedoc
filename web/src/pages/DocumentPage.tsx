@@ -69,7 +69,7 @@ export function DocumentPage({ review }: Props) {
     const annFirstRound = new Map<string, number>();
     const replies: Reply[] = [];
     for (const round of review.rounds) {
-      for (const role of ROLES) {
+      for (const role of Object.keys(round.roles)) {
         const roleData = round.roles[role];
         if (!roleData) continue;
         if (roleData.annotations) {
