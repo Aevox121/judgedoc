@@ -84,7 +84,7 @@ description: 多角色AI评审文档。支持多团队（游戏团队/互联网�
    请重点关注图片中的：文字信息、UI元素布局、流程走向、数值数据、关键标注。
 
    图片文件列表：
-   {每行一个绝对路径，如 D:\Projects\JudgeDoc\.review\images\image_001.jpeg}
+   {每行一个绝对路径，如 D:\Projects\Work\Dev\JudgeDoc\.review\images\image_001.jpeg}
 
    请将所有描述以JSON格式写入文件 `.review/image_descriptions{_batch_N}.json`：
    {
