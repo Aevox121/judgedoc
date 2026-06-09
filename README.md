@@ -68,7 +68,7 @@ cd web && npm install
 示例：
 
 ```
-/review-doc design-doc.md 系统策划
+/review-doc inbox/design-doc.md 系统策划   # 文档放 inbox/ 收件箱（推荐）
 /review-doc product-spec.docx 产品PRD
 /review-doc my-plan.md              # 使用当前团队的默认文档类型
 ```
@@ -194,6 +194,7 @@ cd web && npm run dev
       archive_review.py             评审存档
       fix_json.py                   JSON修复工具
       figma_extractor.py            Figma数据提取
+inbox/                              待评审文档收件箱（放此处再 /review-doc；文档不进 git）
 web/
   server/main.py                    FastAPI后端
   src/                              React + TypeScript前端

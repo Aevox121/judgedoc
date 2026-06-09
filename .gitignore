@@ -42,6 +42,10 @@ Desktop.ini
 # Test documents
 test/
 
+# Inbox — 待评审文档（放此处再 /review-doc；只跟踪 README，文档本身不进 git）
+inbox/*
+!inbox/README.md
+
 # Design docs & project notes
 design/
 CLAUDE.md
