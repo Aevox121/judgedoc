@@ -5,6 +5,11 @@ description: 多角色AI评审文档。支持多团队（游戏团队/互联网�
 
 # 多角色AI文档评审
 
+> **Workflow 编排版**:本流程已有代码化编排实现 `workflow.js`(同目录)。在支持 Workflow 工具的环境中,优先用
+> `Workflow({scriptPath: "<本目录>/workflow.js", args: {dir, docPath, docType?, startTime}})` 执行——
+> 控制流(轮次循环/收敛判定/并行派发/失败兜底)由代码执行,子Agent 通过读取 `.claude/agents/<role>.md`
+> 代入角色,产物与本文件描述的 prose 流程完全一致。不支持 Workflow 工具时,按下文 prose 流程人工编排。
+
 ## 参数
 
 - `$ARGUMENTS`：使用格式 `<文档路径> [文档类型]`
