@@ -153,6 +153,19 @@ ${JSON_RULES}
 完成后返回结构化结果(ok/role/file/annotationCount/summary)。`
 }
 
+// ===== token 记账 =====
+// budget.spent() 只暴露本轮累计 output tokens:顺序 agent 可精确到个,
+// 并行批次只能记轮级合计(逐 agent 精确数含 input/cache 由主会话跑完后解析 transcript 补全)
+const tokenUsage = []
+let tokenMark = budget.spent()
+function recordTokens(stage) {
+  const now = budget.spent()
+  const delta = now - tokenMark
+  tokenMark = now
+  tokenUsage.push({ stage, outputTokens: delta })
+  log(`[tokens] ${stage}: ${(delta / 1000).toFixed(1)}k output`)
+}
+
 // ===== 第一阶段:初始化 =====
 phase('初始化')
 log(`评审文档: ${DOC}`)
@@ -175,6 +188,7 @@ const init = await agent(`你是评审流程初始化Agent,工作目录 ${DIR}(�
 返回结构化结果。`, { label: 'init', phase: '初始化', schema: INIT_SCHEMA, model: MODEL })
 
 if (!init) throw new Error('初始化Agent失败,终止评审')
+recordTokens('init')
 // args.maxRounds 可覆盖配置里的轮数上限(如只跑1轮快速出报告)
 const MAX_ROUNDS = args.maxRounds || init.maxRounds
 log(`团队=${init.team} 文档类型=${init.docType} 角色=${init.roles.map(r => r.label).join('/')} 段落=${init.paragraphCount} 图片=${init.existingImageFiles.length}张 max_rounds=${MAX_ROUNDS}`)
@@ -190,6 +204,7 @@ while (true) {
   log(`第${round}轮评审完成: ${okResults.length}/${init.roles.length} 角色成功, 批注 ${okResults.reduce((s, x) => s + x.annotationCount, 0)} 条`)
   // fail-stop:整轮全军覆没说明环境性问题(限额/网络),继续循环只会空烧,立即中止
   if (okResults.length === 0) throw new Error(`第${round}轮全部角色失败,中止评审(疑似限额/环境问题,修复后可 resume 续跑)`)
+  recordTokens(`R${round}评审(${init.roles.length}角色并行合计)`)
 
   const convResult = await agent(`cd "${DIR}" 后运行:
 ${PY} ${SCRIPTS}/convergence.py --review-dir .review --round ${round} --threshold 0.5 --max-rounds ${MAX_ROUNDS}
@@ -199,6 +214,7 @@ ${PY} ${SCRIPTS}/convergence.py --review-dir .review --round ${round} --threshol
   // fail-stop:收敛判定失败时视为已收敛(宁可少跑不可空转),带着已有轮次直接进裁决
   conv = convResult || { converged: true, reason: 'convergence_agent_failed_failstop', round }
   log(`收敛判定 R${round}: converged=${conv.converged} (${conv.reason})`)
+  recordTokens(`R${round}收敛判定`)
 
   if (conv.converged || round >= MAX_ROUNDS) break
   round++
@@ -212,6 +228,7 @@ ${PY} ${SCRIPTS}/score_calculator.py --review-dir .review --doc-type "${init.doc
 确认 .review/calculated_scores.json 已生成并 Read 它,返回 ok 和 summary(summary 里给出加权总分和各角色分数概览)。`,
   { label: 'score', phase: '裁决', schema: SIMPLE_SCHEMA, model: MODEL })
 log(`评分计算: ${score ? score.summary : '失败'}`)
+recordTokens('score')
 
 const producer = await agent(`你是制作人汇总Agent。先 Read ${DIR}/.claude/agents/${init.producerAgentFile} —— 完全代入制作人角色,使用其中的裁决规则和输出JSON格式。
 
@@ -239,6 +256,7 @@ ${JSON_RULES}
 完成后返回 ok 和 summary(summary 为制作人总评的浓缩)。`,
   { label: 'producer', phase: '裁决', schema: SIMPLE_SCHEMA, model: MODEL })
 if (!producer || !producer.ok) log('警告: 制作人裁决Agent未成功,报告可能缺少裁决数据')
+recordTokens('producer')
 
 // ===== 第五阶段:报告 + 存档 =====
 phase('报告')
@@ -252,8 +270,10 @@ const final = await agent(`cd "${DIR}" 后按顺序执行:
   { label: 'report', phase: '报告', schema: FINAL_SCHEMA, model: MODEL })
 
 log(final ? `评审完成: 《${final.title}》 总分 ${final.finalScore}` : '报告阶段失败')
+recordTokens('report')
 
 return {
+  tokenUsage,
   doc: DOC,
   docType: init.docType,
   team: init.team,
