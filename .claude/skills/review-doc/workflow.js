@@ -11,7 +11,8 @@ export const meta = {
 }
 
 // ===== 入参 =====
-// args: { dir, docPath, docType?, startTime }
+// args: { dir, docPath, docType?, startTime, maxRounds? }
+// 注意: resumeFromRunId 续跑时沿用原始 args,新传的 args 不生效——要改参数必须新开 run(实测教训)
 const DIR = args.dir                  // JudgeDoc 绝对路径
 const DOC = args.docPath              // 待评审文档绝对路径
 const START_TIME = args.startTime     // ISO 时间戳(脚本内禁用 Date,从外部传入)
@@ -19,6 +20,10 @@ const DOC_TYPE_ARG = args.docType || ''
 
 const PY = 'PYTHONIOENCODING=utf-8 python'
 const SCRIPTS = '.claude/skills/review-doc/scripts'
+
+// 子代理统一用 sonnet:多Agent fan-out 不继承主会话模型(Fable/Opus 会迅速烧穿限额),
+// 评审质量 sonnet 足够。如需更换,只改这一处。
+const MODEL = 'sonnet'
 
 // ===== Schemas =====
 const INIT_SCHEMA = {
@@ -158,10 +163,12 @@ const init = await agent(`你是评审流程初始化Agent,工作目录 ${DIR}(�
 5. 写 .review/meta.json (UTF-8):
    {"doc_path": "${DOC}", "doc_type": "<上面确定的文档类型>", "team": "<team>", "start_time": "${START_TIME}", "max_rounds": <max_rounds>, "convergence_threshold": 0.5, "enabled_agents": [<角色ID列表>], "no_knowledge": <no_knowledge>}
 
-返回结构化结果。`, { label: 'init', phase: '初始化', schema: INIT_SCHEMA })
+返回结构化结果。`, { label: 'init', phase: '初始化', schema: INIT_SCHEMA, model: MODEL })
 
 if (!init) throw new Error('初始化Agent失败,终止评审')
-log(`团队=${init.team} 文档类型=${init.docType} 角色=${init.roles.map(r => r.label).join('/')} 段落=${init.paragraphCount} 图片=${init.existingImageFiles.length}张 max_rounds=${init.maxRounds}`)
+// args.maxRounds 可覆盖配置里的轮数上限(如只跑1轮快速出报告)
+const MAX_ROUNDS = args.maxRounds || init.maxRounds
+log(`团队=${init.team} 文档类型=${init.docType} 角色=${init.roles.map(r => r.label).join('/')} 段落=${init.paragraphCount} 图片=${init.existingImageFiles.length}张 max_rounds=${MAX_ROUNDS}`)
 
 // ===== 第二阶段:图片分析(可跳过) =====
 if (init.existingImageFiles.length > 0) {
@@ -180,10 +187,10 @@ ${batch.join('\n')}
 
 请将所有描述以JSON格式写入 ${DIR}/.review/image_descriptions${batches.length > 1 ? `_batch_${bi + 1}` : ''}.json:
 {"<文件名>": "图片描述...", ...}
-完成后返回 ok 和一句话 summary。`, { label: `images:batch${bi + 1}`, phase: '图片分析', schema: SIMPLE_SCHEMA })))
+完成后返回 ok 和一句话 summary。`, { label: `images:batch${bi + 1}`, phase: '图片分析', schema: SIMPLE_SCHEMA, model: MODEL })))
   if (batches.length > 1) {
     await agent(`合并 ${DIR}/.review/image_descriptions_batch_*.json 为单个 ${DIR}/.review/image_descriptions.json (UTF-8, 合并所有键值对),完成后返回 ok 和 summary。`,
-      { label: 'images:merge', phase: '图片分析', schema: SIMPLE_SCHEMA })
+      { label: 'images:merge', phase: '图片分析', schema: SIMPLE_SCHEMA, model: MODEL })
   }
   log(`图片分析完成: ${init.existingImageFiles.length} 张`)
 } else {
@@ -196,19 +203,22 @@ let round = 1
 let conv = { converged: false, reason: 'not_started', round: 0 }
 while (true) {
   const results = await parallel(init.roles.map(r => () =>
-    agent(reviewPrompt(r, round, init), { label: `${r.role}:R${round}`, phase: '评审', schema: REVIEW_SCHEMA })))
+    agent(reviewPrompt(r, round, init), { label: `${r.role}:R${round}`, phase: '评审', schema: REVIEW_SCHEMA, model: MODEL })))
   const okResults = results.filter(Boolean).filter(x => x.ok)
   log(`第${round}轮评审完成: ${okResults.length}/${init.roles.length} 角色成功, 批注 ${okResults.reduce((s, x) => s + x.annotationCount, 0)} 条`)
+  // fail-stop:整轮全军覆没说明环境性问题(限额/网络),继续循环只会空烧,立即中止
+  if (okResults.length === 0) throw new Error(`第${round}轮全部角色失败,中止评审(疑似限额/环境问题,修复后可 resume 续跑)`)
 
   const convResult = await agent(`cd "${DIR}" 后运行:
-${PY} ${SCRIPTS}/convergence.py --review-dir .review --round ${round} --threshold 0.5 --max-rounds ${init.maxRounds}
+${PY} ${SCRIPTS}/convergence.py --review-dir .review --round ${round} --threshold 0.5 --max-rounds ${MAX_ROUNDS}
 (脚本会自动把结果追加到 .review/convergence_log.json,不需要你手动追加)
 解析 stdout 输出的 JSON,原样返回其中的 converged / reason / round 三个字段。`,
-    { label: `收敛判定:R${round}`, phase: '评审', schema: CONV_SCHEMA })
-  conv = convResult || { converged: round >= init.maxRounds, reason: 'convergence_agent_failed', round }
+    { label: `收敛判定:R${round}`, phase: '评审', schema: CONV_SCHEMA, model: MODEL })
+  // fail-stop:收敛判定失败时视为已收敛(宁可少跑不可空转),带着已有轮次直接进裁决
+  conv = convResult || { converged: true, reason: 'convergence_agent_failed_failstop', round }
   log(`收敛判定 R${round}: converged=${conv.converged} (${conv.reason})`)
 
-  if (conv.converged || round >= init.maxRounds) break
+  if (conv.converged || round >= MAX_ROUNDS) break
   round++
 }
 const lastRound = round
@@ -218,7 +228,7 @@ phase('裁决')
 const score = await agent(`cd "${DIR}" 后运行:
 ${PY} ${SCRIPTS}/score_calculator.py --review-dir .review --doc-type "${init.docType}"
 确认 .review/calculated_scores.json 已生成并 Read 它,返回 ok 和 summary(summary 里给出加权总分和各角色分数概览)。`,
-  { label: 'score', phase: '裁决', schema: SIMPLE_SCHEMA })
+  { label: 'score', phase: '裁决', schema: SIMPLE_SCHEMA, model: MODEL })
 log(`评分计算: ${score ? score.summary : '失败'}`)
 
 const producer = await agent(`你是制作人汇总Agent。先 Read ${DIR}/.claude/agents/${init.producerAgentFile} —— 完全代入制作人角色,使用其中的裁决规则和输出JSON格式。
@@ -245,7 +255,7 @@ ${READ_DOC_STEPS}
 ${JSON_RULES}
 
 完成后返回 ok 和 summary(summary 为制作人总评的浓缩)。`,
-  { label: 'producer', phase: '裁决', schema: SIMPLE_SCHEMA })
+  { label: 'producer', phase: '裁决', schema: SIMPLE_SCHEMA, model: MODEL })
 if (!producer || !producer.ok) log('警告: 制作人裁决Agent未成功,报告可能缺少裁决数据')
 
 // ===== 第五阶段:报告 + 存档 =====
@@ -257,7 +267,7 @@ const final = await agent(`cd "${DIR}" 后按顺序执行:
 4. 运行存档: ${PY} ${SCRIPTS}/archive_review.py --title "<你生成的标题>"
 
 返回: ok / title / finalScore(如 7.2/10) / verdict(制作人总评一句话) / reportPath(report.md 绝对路径)。`,
-  { label: 'report', phase: '报告', schema: FINAL_SCHEMA })
+  { label: 'report', phase: '报告', schema: FINAL_SCHEMA, model: MODEL })
 
 log(final ? `评审完成: 《${final.title}》 总分 ${final.finalScore}` : '报告阶段失败')
 
