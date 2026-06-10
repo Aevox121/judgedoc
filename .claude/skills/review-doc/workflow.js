@@ -3,7 +3,6 @@ export const meta = {
   description: 'JudgeDoc 多角色文档评审 — Workflow 编排版(SKILL.md prose 流程的代码化)',
   phases: [
     { title: '初始化', detail: '存档旧评审 + 解析文档 + 读配置' },
-    { title: '图片分析', detail: '本地图片批量生成描述(无图片则跳过)' },
     { title: '评审', detail: '多角色并行评审 × 多轮,convergence.py 收敛判定' },
     { title: '裁决', detail: 'score_calculator 评分 + 制作人汇总' },
     { title: '报告', detail: 'report_generator 生成报告 + 存档' },
@@ -106,8 +105,18 @@ const JSON_RULES = `【JSON安全规则】
 - annotations数组中每条批注必须用标准字段名:paragraph_index(整数)、sentence_index(整数)、original_text(原文引用)、type(concern/suggestion/approval/question)、content、suggestion(具体可操作的修改建议,approval可留空)、dimension(关联维度)、score_impact(如-1.0)
 - 不要使用target、target_index、quote、comment、category、severity等非标准字段名`
 
-const READ_DOC_STEPS = `- Read ${DOC} (待评审文档原文)。文档中引用的 images/*.png 等本地图片文件不存在,视为「配图不可用」,不要尝试读取;如配图缺失影响理解,可在批注中指出。
-- Read ${DIR}/.review/parsed_doc.json (文档结构索引;批注定位必须使用其中的 paragraph_index 和 sentence_index)。如 ${DIR}/.review/image_descriptions.json 存在,一并读取作为图片内容参考。`
+// 图片不做预消化:Read 工具天然多模态,角色 agent 直接看图,保真且带各自专业视角。
+// (原 SKILL.md 的「图片分析」阶段是 prose 编排时代 prompt 塞不进图片的补丁,已废弃)
+function readDocSteps(init) {
+  const imgs = init.existingImageFiles
+  const imgNote = imgs.length === 0
+    ? `- 文档中引用的本地图片文件不存在,视为「配图不可用」,不要尝试读取;如配图缺失影响理解,可在批注中指出。`
+    : `- 文档包含 ${imgs.length} 张本地图片,用 Read 工具直接查看图片内容。优先看与你评审维度相关的图;凡要针对某张图批注,必须先真实 Read 过它。图片清单:
+${imgs.slice(0, 40).map(p => `  ${p}`).join('\n')}${imgs.length > 40 ? `\n  …等共${imgs.length}张` : ''}`
+  return `- Read ${DOC} (待评审文档原文)。
+${imgNote}
+- Read ${DIR}/.review/parsed_doc.json (文档结构索引;批注定位必须使用其中的 paragraph_index 和 sentence_index)。`
+}
 
 function reviewPrompt(r, round, init) {
   const head = `你是文档评审子Agent。先 Read ${DIR}/.claude/agents/${r.agentFile} —— 这是你的角色定义,完全代入该角色(${r.label}),严格使用其中的评审视角、评分维度和输出JSON格式。
@@ -119,7 +128,7 @@ function reviewPrompt(r, round, init) {
 ${NO_KNOWLEDGE_RULES}
 
 阅读材料:
-${READ_DOC_STEPS}`
+${readDocSteps(init)}`
 
   const discuss = round === 1 ? '' : `
 交叉讨论材料(全部要读):
@@ -170,34 +179,7 @@ if (!init) throw new Error('初始化Agent失败,终止评审')
 const MAX_ROUNDS = args.maxRounds || init.maxRounds
 log(`团队=${init.team} 文档类型=${init.docType} 角色=${init.roles.map(r => r.label).join('/')} 段落=${init.paragraphCount} 图片=${init.existingImageFiles.length}张 max_rounds=${MAX_ROUNDS}`)
 
-// ===== 第二阶段:图片分析(可跳过) =====
-if (init.existingImageFiles.length > 0) {
-  phase('图片分析')
-  const batches = []
-  for (let i = 0; i < init.existingImageFiles.length; i += 15) {
-    batches.push(init.existingImageFiles.slice(i, i + 15))
-  }
-  await parallel(batches.map((batch, bi) => () =>
-    agent(`请逐一使用 Read 工具读取以下图片文件,为每张图写一段简短的中文描述(1-3句话)。
-这些图片来自一份游戏策划文档,通常包含: UI界面设计、流程图、数据表格、系统架构图等。
-请重点关注图片中的: 文字信息、UI元素布局、流程走向、数值数据、关键标注。
-
-图片文件列表:
-${batch.join('\n')}
-
-请将所有描述以JSON格式写入 ${DIR}/.review/image_descriptions${batches.length > 1 ? `_batch_${bi + 1}` : ''}.json:
-{"<文件名>": "图片描述...", ...}
-完成后返回 ok 和一句话 summary。`, { label: `images:batch${bi + 1}`, phase: '图片分析', schema: SIMPLE_SCHEMA, model: MODEL })))
-  if (batches.length > 1) {
-    await agent(`合并 ${DIR}/.review/image_descriptions_batch_*.json 为单个 ${DIR}/.review/image_descriptions.json (UTF-8, 合并所有键值对),完成后返回 ok 和 summary。`,
-      { label: 'images:merge', phase: '图片分析', schema: SIMPLE_SCHEMA, model: MODEL })
-  }
-  log(`图片分析完成: ${init.existingImageFiles.length} 张`)
-} else {
-  log('无可用本地图片,跳过图片分析')
-}
-
-// ===== 第三阶段:多轮评审 + 收敛 =====
+// ===== 第二阶段:多轮评审 + 收敛 =====
 phase('评审')
 let round = 1
 let conv = { converged: false, reason: 'not_started', round: 0 }
@@ -242,7 +224,7 @@ const producer = await agent(`你是制作人汇总Agent。先 Read ${DIR}/.clau
 - 各角色最后一轮评审结果: ${init.roles.map(r => `${DIR}/.review/r${lastRound}/${r.role}.json (${r.label})`).join('、')}
 - 计算得分: ${DIR}/.review/calculated_scores.json
 - 各轮收敛记录: ${DIR}/.review/convergence_log.json
-${READ_DOC_STEPS}
+${readDocSteps(init)}
 
 请:
 1. 识别各角色之间的争议点,对每个争议做出裁决
