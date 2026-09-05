@@ -1,4 +1,4 @@
-"""将当前 .review/ 评审结果存档到 .reviews/{id}/ 目录。"""
+"""将当前 .review/ 评审结果存档到 .reviews/{id}/ 目录，并自动导出自包含 HTML 报告。"""
 import json
 import shutil
 import sys
@@ -90,6 +90,14 @@ def archive(title: str | None = None) -> dict:
     # 将 archive_meta 也写入存档目录
     _write_json(target / "archive_meta.json", entry)
 
+    # 自动导出自包含 HTML 报告到存档目录（导出失败不阻断存档）
+    try:
+        html_path = _export_html(target, review_id, entry["title"])
+        entry["export_html"] = html_path.name
+        _write_json(target / "archive_meta.json", entry)
+    except Exception as e:
+        print(f"警告：HTML 导出失败（存档不受影响）: {e}", file=sys.stderr)
+
     # 更新全局索引
     index = _load_index()
     # 如果同 ID 已存在，替换
@@ -98,6 +106,18 @@ def archive(title: str | None = None) -> dict:
     _write_json(INDEX_FILE, index)
 
     return entry
+
+
+def _export_html(review_dir: Path, review_id: str, title: str) -> Path:
+    """调用 web/server/export_html.py 导出自包含 HTML 到存档目录。"""
+    server_dir = PROJECT_ROOT / "web" / "server"
+    sys.path.insert(0, str(server_dir))
+    try:
+        from export_html import export_review_html, _safe_filename
+        output = review_dir / f"{_safe_filename(title)}_评审报告.html"
+        return export_review_html(review_dir, review_id=review_id, output=output)
+    finally:
+        sys.path.remove(str(server_dir))
 
 
 def main():
@@ -109,6 +129,8 @@ def main():
     print(f"已存档: [{entry['id']}] {entry['title']}")
     if entry.get("rating"):
         print(f"  评分: {entry['total_score']} ({entry['rating']})")
+    if entry.get("export_html"):
+        print(f"  HTML报告: {REVIEWS_DIR / entry['id'] / entry['export_html']}")
 
 
 if __name__ == "__main__":

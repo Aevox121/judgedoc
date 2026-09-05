@@ -3,9 +3,13 @@
 两种模式：
 1. inject_export_data() — 将数据注入预构建的 React 单文件模板（功能完整，带交互）
 2. generate_export_html() — 纯 Python 生成的轻量静态 HTML（备用）
+
+也可作为 CLI 直接调用（评审存档时由 archive_review.py 自动触发）：
+    python export_html.py --review-dir <评审目录> [--review-id <id>] [--output <文件>]
 """
 import json
 import base64
+import re
 from pathlib import Path
 
 # Pre-built React app template path (built by `npm run build:export`)
@@ -851,3 +855,63 @@ build();
 </script>
 </body>
 </html>'''
+
+
+# ─── CLI：从评审目录直接导出 HTML ────────────────────────────────────────────
+
+def _safe_filename(name: str) -> str:
+    return re.sub(r'[\\/:*?"<>|]', "_", name).strip() or "review"
+
+
+def export_review_html(
+    review_dir: Path,
+    review_id: str | None = None,
+    output: Path | None = None,
+    embed_images: bool = True,
+) -> Path:
+    """从评审目录组装数据并导出自包含 HTML，返回输出文件路径。
+
+    优先用预构建的 React 模板（inject_export_data）；模板缺失时
+    回落到轻量静态模板（generate_export_html），保证导出总能产出。
+    """
+    from review_data import _build_review_response
+
+    review_dir = Path(review_dir).resolve()
+    rid = review_id or review_dir.name or "current"
+    data = _build_review_response(review_dir, rid)
+
+    try:
+        html = inject_export_data(data, embed_images=embed_images, review_dir=review_dir)
+    except FileNotFoundError:
+        html = generate_export_html(data, embed_images=embed_images, review_dir=review_dir)
+
+    if output is None:
+        title = data.get("title") or Path(data.get("docPath", "")).stem or "review"
+        output = review_dir / f"{_safe_filename(title)}_评审报告.html"
+    output = Path(output)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(html, encoding="utf-8")
+    return output
+
+
+def main():
+    import argparse
+    parser = argparse.ArgumentParser(description="导出评审为自包含 HTML 文件")
+    parser.add_argument("--review-dir", default=str(Path(__file__).resolve().parent.parent.parent / ".review"),
+                        help="评审目录（默认 .review/，也可指向 .reviews/{id}/ 存档）")
+    parser.add_argument("--review-id", default=None, help="评审 ID（默认取目录名）")
+    parser.add_argument("--output", "-o", default=None, help="输出文件路径（默认 <评审目录>/<标题>_评审报告.html）")
+    parser.add_argument("--no-images", action="store_true", help="不内嵌图片")
+    args = parser.parse_args()
+
+    out = export_review_html(
+        Path(args.review_dir),
+        review_id=args.review_id,
+        output=Path(args.output) if args.output else None,
+        embed_images=not args.no_images,
+    )
+    print(f"已导出: {out}")
+
+
+if __name__ == "__main__":
+    main()

@@ -390,10 +390,12 @@ python .claude/skills/review-doc/scripts/report_generator.py --review-dir .revie
 python .claude/skills/review-doc/scripts/archive_review.py --title "<AI生成的标题>"
 ```
 
+存档时会自动导出一份自包含 HTML 报告到存档目录（`.reviews/{id}/<标题>_评审报告.html`，双击即可离线查看，与 Web 界面同款交互）。存档脚本 stdout 会打印 HTML 路径。
+
 ### 第十一步：输出结果
 
 1. 读取 `.review/report.md`
-2. 将报告内容完整输出给用户
+2. 将报告内容完整输出给用户，并附上存档目录里自动导出的 HTML 报告路径
 3. 告知用户可以通过 Web 界面查看详细的批注和评分数据，并可在历史评审中切换查看
 
 ## 规则

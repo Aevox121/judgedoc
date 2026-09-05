@@ -94,6 +94,7 @@ const FINAL_SCHEMA = {
     finalScore: { type: 'string', description: '最终总分,如 7.2/10' },
     verdict: { type: 'string', description: '制作人总评一句话' },
     reportPath: { type: 'string' },
+    exportHtmlPath: { type: 'string', description: '存档时自动导出的自包含HTML报告绝对路径(存档stdout里有)' },
   },
 }
 
@@ -271,8 +272,9 @@ const final = await agent(`按顺序执行(全部绝对路径,不要 cd):
 2. Read ${REVIEW}/report.md,从中提取最终总分和制作人总评
 3. 根据文档内容和评审结果,生成一个≤10字的中文标题(概括文档核心主题,如「伙伴御魂系统」)
 4. 运行存档: ${PY} "${SCRIPTS}/archive_review.py" --title "<你生成的标题>"
+   (存档会自动导出自包含 HTML 报告到存档目录,stdout 的「HTML报告:」行即其路径)
 
-返回: ok / title / finalScore(如 7.2/10) / verdict(制作人总评一句话) / reportPath(report.md 绝对路径)。`,
+返回: ok / title / finalScore(如 7.2/10) / verdict(制作人总评一句话) / reportPath(report.md 绝对路径) / exportHtmlPath(存档 stdout 里的 HTML 报告绝对路径)。`,
   { label: 'report', phase: '报告', schema: FINAL_SCHEMA, model: MODEL })
 
 log(final ? `评审完成: 《${final.title}》 总分 ${final.finalScore}` : '报告阶段失败')
